@@ -1,6 +1,5 @@
 package com.RealTime.Chat.controller;
 
-
 import com.RealTime.Chat.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
