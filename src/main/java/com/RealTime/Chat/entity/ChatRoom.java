@@ -1,7 +1,10 @@
 package com.RealTime.Chat.entity;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -9,18 +12,33 @@ import java.util.List;
 @Entity
 @Table(name = "chat_rooms")
 @Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class ChatRoom {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true)
     private String name;
 
-    private Boolean isGroupChat = false;
+    private boolean groupChat;
 
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now();;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by")
+    private User createdBy;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "last_message_id")
+    private Message lastMessage;
 
     @OneToMany(mappedBy = "chatRoom")
     private List<ChatRoomUser> participants;
+
+    @OneToMany(mappedBy = "chatRoom")
+    private List<Message> messages;
+
 }
