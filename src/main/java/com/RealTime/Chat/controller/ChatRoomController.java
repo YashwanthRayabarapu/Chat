@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/ChatRoom")
@@ -18,8 +19,8 @@ public class ChatRoomController {
 
     @PostMapping("/create/privateChat")
     public ResponseEntity<LightweightChatRoomDto> createPrivateChatRoom(
-            @RequestParam Long currentUserId,
-            @RequestParam Long friendId) {
+            @RequestParam UUID currentUserId,
+            @RequestParam UUID friendId) {
         return ResponseEntity.ok(chatRoomService.createPrivateChatRoom(currentUserId, friendId));
     }
 
@@ -32,13 +33,13 @@ public class ChatRoomController {
 
     @GetMapping("/{chatRoomId}")
     public LightweightChatRoomDto getChatRoom(
-            @PathVariable Long chatRoomId,
-            @RequestParam Long currentUserId) {
+            @PathVariable UUID chatRoomId,
+            @RequestParam UUID currentUserId) {
         return chatRoomService.getChatRoomById(chatRoomId, currentUserId);
     }
 
     @GetMapping("/user/{currentUserId}")
-    public List<LightweightChatRoomDto> getAllChatRooms(@PathVariable Long currentUserId) {
+    public List<LightweightChatRoomDto> getAllChatRooms(@PathVariable UUID currentUserId) {
         return chatRoomService.getAllChatRooms(currentUserId);
     }
 

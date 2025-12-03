@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @NoArgsConstructor
@@ -13,8 +14,8 @@ import java.time.LocalDateTime;
 @Builder
 public class ChatRoomUserDTO {
     private Long id;
-    private Long chatRoomId;
-    private Long userId;
+    private UUID chatRoomId;
+    private UUID userId;
     private LocalDateTime joinedAt;
     private boolean isAdmin;
     private LocalDateTime mutedUntil;

@@ -10,26 +10,27 @@ import com.RealTime.Chat.repository.ChatRoomRepository;
 import com.RealTime.Chat.repository.ChatRoomUserRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static java.lang.Boolean.FALSE;
 
 @Service
+@RequiredArgsConstructor
+@Slf4j
 public class ChatRoomService {
 
-    private ChatRoomRepository chatRoomRepository;
-    private UserRepository userRepository;
-    private ChatRoomUserRepository chatRoomUserRepository;
+    private final ChatRoomRepository chatRoomRepository;
+    private final UserRepository userRepository;
+    private final ChatRoomUserRepository chatRoomUserRepository;
 
     @Transactional
-    public LightweightChatRoomDto createPrivateChatRoom(Long currentUserId, Long friendId) {
+    public LightweightChatRoomDto createPrivateChatRoom(UUID currentUserId, UUID friendId) {
 
 
         Optional<ChatRoom> chatExists = checkIfRoomAlreadyExists(currentUserId, friendId);
@@ -44,21 +45,27 @@ public class ChatRoomService {
         ChatRoom chatRoom = ChatRoom.builder()
                 .groupChat(FALSE)
                 .createdBy(currentUser)
+                .createdAt(LocalDateTime.now())
                 .build();
 
         chatRoomRepository.save(chatRoom);
 
-        chatRoomUserRepository.save(
-                ChatRoomUser.builder()
-                        .chatRoom(chatRoom)
-                        .user(currentUser)
-                        .build());
+        ChatRoomUser cru1 = ChatRoomUser.builder()
+                .chatRoom(chatRoom)
+                .user(currentUser)
+                .joinedAt(LocalDateTime.now())
+                .build();
 
-        chatRoomUserRepository.save(
-                ChatRoomUser.builder()
-                        .chatRoom(chatRoom)
-                        .user(userFriend)
-                        .build());
+        ChatRoomUser cru2 = ChatRoomUser.builder()
+                .chatRoom(chatRoom)
+                .user(userFriend)
+                .joinedAt(LocalDateTime.now())
+                .build();
+
+        chatRoomUserRepository.save(cru1);
+        chatRoomUserRepository.save(cru2);
+
+        chatRoom.setParticipants(Arrays.asList(cru1, cru2));
         return mapToChatResponse(chatRoom, currentUserId);
     }
 
@@ -76,7 +83,7 @@ public class ChatRoomService {
 
         chatRoomRepository.save(chatRoom);
 
-        for (Long userId : req.getMembers()) {
+        for (UUID userId : req.getMembers()) {
             User u = userRepository.findById(userId)
                     .orElseThrow(() -> new RuntimeException("User Not Found"));
 
@@ -91,27 +98,27 @@ public class ChatRoomService {
         return mapToChatResponse(chatRoom, req.getCreatorId());
     }
 
-    private Optional<ChatRoom> checkIfRoomAlreadyExists(Long currentUserId, Long friendId) {
+    private Optional<ChatRoom> checkIfRoomAlreadyExists(UUID currentUserId, UUID friendId) {
         return chatRoomRepository.checkIfRoomAlreadyExists(currentUserId, friendId);
     }
 
-    public LightweightChatRoomDto getChatRoomById(Long chatRoomId, Long currentUserId) {
+    public LightweightChatRoomDto getChatRoomById(UUID chatRoomId, UUID currentUserId) {
         ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId)
                 .orElseThrow(() -> new RuntimeException("ChatRoom not Found"));
         return mapToChatResponse(chatRoom, currentUserId);
     }
 
-    public List<LightweightChatRoomDto> getAllChatRooms(Long currentUserId) {
+    public List<LightweightChatRoomDto> getAllChatRooms(UUID currentUserId) {
 
         List<LightweightChatRoomDto> rooms = chatRoomRepository.findChatRoomsByUserId(currentUserId);
 
         if (rooms.isEmpty()) return rooms;
 
-        List<Long> chatRoomIds = rooms.stream()
+        List<UUID> chatRoomIds = rooms.stream()
                 .map(LightweightChatRoomDto::getChatRoomId)
                 .toList();
 
-        Map<Long, List<ChatParticipant>> participantsMap = chatRoomUserRepository
+        Map<UUID, List<ChatParticipant>> participantsMap = chatRoomUserRepository
                 .findByChatRoomIds(chatRoomIds)
                 .stream()
                 .collect(Collectors.groupingBy(
@@ -121,7 +128,6 @@ public class ChatRoomService {
                                 Collectors.toList())
                 ));
 
-        // Step 3: Assign participants & fix private chat names
         rooms.forEach(dto -> {
             dto.setParticipants(
                     participantsMap.getOrDefault(dto.getChatRoomId(), Collections.emptyList())
@@ -135,7 +141,7 @@ public class ChatRoomService {
         return rooms;
     }
 
-    private LightweightChatRoomDto mapToChatResponse(ChatRoom chatRoom, Long currentUserId) {
+    private LightweightChatRoomDto mapToChatResponse(ChatRoom chatRoom, UUID currentUserId) {
         List<ChatParticipant> participants = chatRoom.getParticipants()
                 .stream()
                 .map(cru -> ChatParticipant.fromEntity(cru.getUser()))
@@ -163,7 +169,7 @@ public class ChatRoomService {
     }
 
 
-    private String resolvePrivateChatName(Long chatRoomId, Long currentUserId, Map<Long, List<ChatParticipant>> participantsMap) {
+    private String resolvePrivateChatName(UUID chatRoomId, UUID currentUserId, Map<UUID, List<ChatParticipant>> participantsMap) {
         return participantsMap.getOrDefault(chatRoomId, Collections.emptyList())
                 .stream()
                 .filter(p -> !p.getId().equals(currentUserId))

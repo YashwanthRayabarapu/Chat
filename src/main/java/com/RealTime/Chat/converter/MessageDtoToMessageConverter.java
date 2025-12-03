@@ -2,6 +2,7 @@ package com.RealTime.Chat.converter;
 
 import com.RealTime.Chat.dto.MessageDTO;
 import com.RealTime.Chat.entity.Message;
+import com.RealTime.Chat.model.MessageType;
 import com.RealTime.Chat.repository.ChatRoomRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,14 +26,14 @@ public class MessageDtoToMessageConverter implements Converter<MessageDTO, Messa
                 : new Message();
         entity.setId(src.getId());
         if (src.getChatRoomId() != null) {
-           chatRoomRepository.findById(src.getChatRoomId()).ifPresent(entity::setChatRoom);
+            chatRoomRepository.findById(src.getChatRoomId()).ifPresent(entity::setChatRoom);
         }
 
         if (src.getSenderId() != null) {
             userRepository.findById(src.getSenderId()).ifPresent(entity::setSender);
         }
         entity.setContent(src.getContent());
-        entity.setType(src.getType());
+        entity.setType(MessageType.of(src.getType()));
         entity.setTimestamp(src.getTimestamp());
         entity.setEditedAt(src.getEditedAt());
         entity.setDeletedForEveryone(src.isDeletedForEveryone());

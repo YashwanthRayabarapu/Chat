@@ -22,7 +22,7 @@ public class MessageStatusToMessageStatusDtoConverter implements Converter<Messa
         dto.setId(src.getId());
         dto.setMessageId(src.getMessage() != null ? src.getMessage().getId() : null);
         dto.setUserId(src.getUser() != null ? src.getUser().getId() : null);
-        dto.setMessageDeliveryStatus(src.getMessageDeliveryStatus());
+        dto.setMessageDeliveryStatus(src.getDeliveredAt());
         dto.setReadAt(src.getReadAt());
 
         return dto;

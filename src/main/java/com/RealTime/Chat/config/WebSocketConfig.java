@@ -12,7 +12,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws")
+        registry.addEndpoint("/chatBox")
                 .setAllowedOriginPatterns("*")
                 .setAllowedOrigins("http://localhost:3000")
                 .withSockJS();
@@ -22,5 +22,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void configureMessageBroker(MessageBrokerRegistry registry) {
         registry.setApplicationDestinationPrefixes("/app"); //prefix for messages sent from client to server
         registry.enableSimpleBroker("/topic", "/queue");  //prefix for messages broadcasted from server to clients
+        registry.setUserDestinationPrefix("/user");
     }
 }

@@ -1,27 +1,34 @@
 package com.RealTime.Chat.controller;
 
 import com.RealTime.Chat.dto.ChatMessage;
-import com.RealTime.Chat.service.MessageService;
-import com.RealTime.Chat.service.NotificationService;
+import com.RealTime.Chat.service.KafkaMessageProducer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.UUID;
+
 @Controller
 @RequiredArgsConstructor
 public class ChatController {
 
-    private final MessageService messageService;
-    private final NotificationService notificationService;
+    private final KafkaMessageProducer producer;
 
-    @MessageMapping("/sendMessage")     // /app/sendMessage
-    @SendTo("/topic/public")            // broadcast to all subscribers
-    public ChatMessage sendMessage(ChatMessage message) {
+    @MessageMapping("/chat.send")
+    public void receiveMessage(ChatMessage message) {
+        if (message.getUuid() == null) {
+            message.setUuid(UUID.randomUUID().toString());
+        }
 
-        messageService.saveMessage(message);
+        message.setMetadata(
+                message.getMetadata() == null ? new HashMap<>() : message.getMetadata()
+        );
 
-        notificationService.notifyAll("New message from " + message.getSender());
-        return message;
+        message.getMetadata().put("receivedAtServer", LocalDateTime.now().toString());
+
+        producer.publishMessage(message);
     }
 }

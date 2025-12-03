@@ -1,0 +1,18 @@
+@startuml
+actor Client
+participant "ChatController\n(WebSocket STOMP)" as Controller
+participant "KafkaMessageProducer" as Producer
+participant "Kafka Broker" as Kafka
+participant "KafkaMessageConsumer" as Consumer
+participant "MessageService\n(DB Save)" as Service
+participant "SimpMessagingTemplate\n(WebSocket)" as WebSocket
+
+Client -> Controller : sendMessage(ChatMessage)
+Controller -> Producer : publishMessage(ChatMessage)
+Producer -> Kafka : send(topic=chat-room-{id}, key=chatRoomId, message)
+Kafka -> Consumer : deliver message (same partition → ordering preserved)
+Consumer -> Service : storeIncomingMessage(ChatMessage, kafkaOffset)
+Service -> Service : save to DB
+Consumer -> WebSocket : convertAndSend("/topic/chatroom.{id}", ChatMessageResponse)
+WebSocket -> Client : receive ChatMessageResponse
+@enduml

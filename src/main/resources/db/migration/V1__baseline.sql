@@ -2,10 +2,10 @@
 -- USERS TABLE
 -- ============================
 CREATE TABLE IF NOT EXISTS users (
-                                     id BIGSERIAL PRIMARY KEY,
-                                     username VARCHAR(255) UNIQUE NOT NULL,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    username VARCHAR(255) UNIQUE NOT NULL,
     display_name VARCHAR(255),
-    phoneNumber VARCHAR(255),
+    phone_number VARCHAR(255),
     avatar_url VARCHAR(255),
     status_message VARCHAR(255),
     last_seen_at TIMESTAMP,
@@ -16,21 +16,21 @@ CREATE TABLE IF NOT EXISTS users (
 -- CHAT ROOMS
 -- ============================
 CREATE TABLE IF NOT EXISTS chat_rooms (
-    id BIGSERIAL PRIMARY KEY,
+    id UUID PRIMARY KEY,
     name VARCHAR(255),
     is_group_chat BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT NOW(),
-    created_by BIGINT NOT NULL REFERENCES users(id) ON DELETE SET NULL,
-    last_message_id BIGINT  -- remove FK constraint
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    last_message_id UUID  -- removed FK constraint
     );
 
 -- ============================
 -- MESSAGES
 -- ============================
 CREATE TABLE IF NOT EXISTS messages (
-                                        id BIGSERIAL PRIMARY KEY,
-                                        chat_room_id BIGINT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
-    sender_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                                        id UUID PRIMARY KEY,
+                                        chat_room_id UUID NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     content TEXT,
     type VARCHAR(50) NOT NULL DEFAULT 'text',
     created_at TIMESTAMP DEFAULT NOW(),
@@ -44,8 +44,8 @@ CREATE TABLE IF NOT EXISTS messages (
 -- ============================
 CREATE TABLE IF NOT EXISTS chat_room_users (
     id BIGSERIAL PRIMARY KEY,
-    chat_room_id BIGINT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    chat_room_id UUID NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     joined_at TIMESTAMP DEFAULT NOW(),
     is_admin BOOLEAN DEFAULT FALSE,
     muted_until TIMESTAMP,
@@ -56,9 +56,9 @@ CREATE TABLE IF NOT EXISTS chat_room_users (
 -- MESSAGE STATUS (delivered/read ticks)
 -- ============================
 CREATE TABLE IF NOT EXISTS message_status (
-                                              id BIGSERIAL PRIMARY KEY,
-                                              message_id BIGINT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id BIGSERIAL PRIMARY KEY,
+    message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     message_delivery_status TIMESTAMP,
     read_at TIMESTAMP,
     UNIQUE(message_id, user_id)
@@ -68,9 +68,9 @@ CREATE TABLE IF NOT EXISTS message_status (
 -- MESSAGE VISIBILITY (delete for me)
 -- ============================
 CREATE TABLE IF NOT EXISTS message_user_visibility (
-                                                       id BIGSERIAL PRIMARY KEY,
-                                                       message_id BIGINT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id BIGSERIAL PRIMARY KEY,
+    message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     deleted_at TIMESTAMP,
     UNIQUE(message_id, user_id)
     );

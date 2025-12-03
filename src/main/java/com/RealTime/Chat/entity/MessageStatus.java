@@ -1,5 +1,6 @@
 package com.RealTime.Chat.entity;
 
+import com.RealTime.Chat.model.MessageState;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -25,7 +26,10 @@ public class MessageStatus {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    private LocalDateTime messageDeliveryStatus;
+    private LocalDateTime deliveredAt;
+
+    @Enumerated(EnumType.STRING)
+    private MessageState state;
 
     private LocalDateTime readAt;
 }
