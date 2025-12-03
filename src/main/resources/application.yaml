@@ -17,12 +17,36 @@ spring:
         format_sql: true
         jdbc:
           batch_size: 50
+          timeout: 30
     database-platform: org.hibernate.dialect.PostgreSQLDialect
   flyway:
     enabled: true
-    baseline-on-migration: true
+    baseline-on-migrate: true
     locations: classpath:db/migration
     baseline-version: 0
+  kafka:
+    bootstrap-servers: localhost:9092
+    # Producer config
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.LongSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      batch-size: 16384
+      linger-ms: 5
+      buffer-memory: 33554432
+    # Consumer config
+    consumer:
+      group-id: chat-server
+      key-deserializer: org.apache.kafka.common.serialization.LongDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        spring.json.trusted.packages: "*"
+
+    listener:
+      missing-topics-fatal: false
 
 websocket:
   endpoint: /ws-chat
@@ -46,3 +70,7 @@ app:
       - application/pdf
   images:
     path: disk-C #dummy path
+
+chat-room:
+  num-partitions: 50
+  replication-factor: 3

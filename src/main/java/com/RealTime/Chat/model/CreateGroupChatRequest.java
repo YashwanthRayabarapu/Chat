@@ -3,10 +3,11 @@ package com.RealTime.Chat.model;
 import lombok.Data;
 
 import java.util.List;
+import java.util.UUID;
 
 @Data
 public class CreateGroupChatRequest {
-    private Long creatorId;
+    private UUID creatorId;
     private String name;
-    private List<Long> members;
+    private List<UUID> members;
 }

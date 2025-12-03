@@ -1,10 +1,12 @@
 package com.RealTime.Chat.entity;
 
+import com.RealTime.Chat.model.MessageType;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.Type;
 import com.vladmihalcea.hibernate.type.json.JsonType;
 
@@ -12,6 +14,7 @@ import com.vladmihalcea.hibernate.type.json.JsonType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Entity
 @Table(name = "messages")
@@ -22,8 +25,12 @@ import java.util.Map;
 public class Message {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.AUTO, generator = "uuid")
+    @GenericGenerator(name = "uuid", strategy = "uuid2")
+    private UUID id;
+
+    @Column(nullable = false, unique = true, updatable = false)
+    private String uuid; // for Kafka and client ordering
 
     @ManyToOne
     @JoinColumn(name = "chat_room_id", nullable = false)
@@ -36,7 +43,7 @@ public class Message {
     @Column(columnDefinition = "TEXT")
     private String content;
 
-    private String type;
+    private MessageType type;
 
     private LocalDateTime timestamp;
 
@@ -48,9 +55,13 @@ public class Message {
     @Column(columnDefinition = "jsonb")
     private Map<String, Object> metadata;
 
-    @OneToMany(mappedBy = "message")
+    @OneToMany(mappedBy = "message", cascade = CascadeType.ALL)
     private List<MessageStatus> messageStatuses;
 
-    @OneToMany(mappedBy = "message")
+    @OneToMany(mappedBy = "message", cascade = CascadeType.ALL)
     private List<MessageUserVisibility> userVisibility;
+
+    private Long sequenceNumber;
+
+    private boolean systemMessage; // added for message like "Added user, removed User"
 }

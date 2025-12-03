@@ -5,13 +5,18 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.Map;
+import java.util.UUID;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class ChatMessage {
-    private String sender;
-    private String receiver;
+    private String uuid;          // generated on client or server
+    private UUID senderId;
     private String content;
-    private String chatRoom;
+    private String type;
+    private UUID chatRoomId;
+    private Map<String, Object> metadata;
 }

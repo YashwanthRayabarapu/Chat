@@ -30,7 +30,7 @@ public class MessageStatusDtoToMessageStatusConverter implements Converter<Messa
         if (src.getUserId() != null) {
             userRepository.findById(src.getUserId()).ifPresent(entity::setUser);
         }
-        entity.setMessageDeliveryStatus(src.getMessageDeliveryStatus());
+        entity.setDeliveredAt(src.getMessageDeliveryStatus());
         entity.setReadAt(src.getReadAt());
 
         return entity;

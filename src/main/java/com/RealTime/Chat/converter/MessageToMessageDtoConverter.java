@@ -23,7 +23,7 @@ public class MessageToMessageDtoConverter implements Converter<Message, MessageD
         dto.setChatRoomId(src.getChatRoom() != null ? src.getChatRoom().getId() : null);
         dto.setSenderId(src.getSender() != null ? src.getSender().getId() : null);
         dto.setContent(src.getContent());
-        dto.setType(src.getType());
+        dto.setType(src.getType().getValue());
         dto.setTimestamp(src.getTimestamp());
         dto.setEditedAt(src.getEditedAt());
         dto.setDeletedForEveryone(src.isDeletedForEveryone());

@@ -2,6 +2,7 @@ package com.RealTime.Chat.service;
 
 import com.RealTime.Chat.entity.User;
 import com.RealTime.Chat.repository.ChatRoomUserRepository;
+import com.RealTime.Chat.repository.FriendRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -9,10 +10,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class PrivacyService {
 
-    private final ChatRoomUserRepository chatRoomUserRepo;
+    private final FriendRepository friendRepository;
 
     public boolean isContact(User viewer, User target) {
-        return chatRoomUserRepo.existsByUserIdAndChatRoomId(viewer.getId(), target.getId());
+        if (viewer.getId().equals(target.getId())) {
+            return true;
+        }
+        return friendRepository.existsByUserAndFriend(viewer, target);
     }
 
     public boolean canShow(String rule, boolean isContact) {
