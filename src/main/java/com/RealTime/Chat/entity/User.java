@@ -5,8 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.GenericGenerator;
-
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -19,8 +17,7 @@ import java.util.UUID;
 public class User {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO, generator = "uuid")
-    @GenericGenerator(name = "uuid", strategy = "uuid2")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(nullable = false, unique = true)
@@ -28,6 +25,12 @@ public class User {
 
     @Column(nullable = false, unique = true)
     private String phoneNumber;
+
+    /**
+     * Hashed password (BCrypt). Never expose this in APIs.
+     */
+    @Column(name = "password_hash")
+    private String passwordHash;
 
     private String displayName;
 
