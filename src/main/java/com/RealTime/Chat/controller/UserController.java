@@ -19,11 +19,6 @@ public class UserController {
 
     private final UserService userService;
 
-    @PostMapping("/create")
-    public ResponseEntity<UserResponse> create(@RequestBody CreateUserRequest req) {
-        return ResponseEntity.ok(userService.createUser(req));
-    }
-
     @PostMapping("/{currentUserId}/friends")
     public ResponseEntity<UserResponse> addFriend(
             @PathVariable UUID currentUserId,

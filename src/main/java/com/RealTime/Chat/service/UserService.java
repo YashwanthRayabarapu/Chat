@@ -21,7 +21,6 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final UserPrivacyRepository userPrivacyRepository;
     private final PrivacyService privacyService;
     private final FriendRepository friendRepository;
     private final ChatRoomService chatRoomService;
@@ -29,32 +28,6 @@ public class UserService {
     public User getUserById(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-    }
-
-    @Transactional
-    public UserResponse createUser(CreateUserRequest req) {
-        if (userRepository.existsByPhoneNumber(req.getPhoneNumber()))
-            throw new RuntimeException("Phone number already exists");
-
-        User user = User.builder()
-                .phoneNumber(req.getPhoneNumber())
-                .username(req.getUsername())
-                .displayName(req.getDisplayName())
-                .createdAt(LocalDateTime.now())
-                .online(false)
-                .build();
-
-        UserPrivacySettings privacy = UserPrivacySettings.builder()
-                .user(user)
-                .avatarVisibility("contacts")
-                .lastSeenVisibility("contacts")
-                .statusVisibility("contacts")
-                .onlineVisibility("everyone")
-                .build();
-
-        user.setPrivacySettings(privacy);
-        userRepository.save(user);
-        return mapToUserResponse(user, user);
     }
 
     @Transactional
