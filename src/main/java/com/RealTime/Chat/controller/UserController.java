@@ -1,7 +1,5 @@
 package com.RealTime.Chat.controller;
 
-import com.RealTime.Chat.entity.User;
-import com.RealTime.Chat.model.CreateUserRequest;
 import com.RealTime.Chat.model.FriendRequest;
 import com.RealTime.Chat.model.UserResponse;
 import com.RealTime.Chat.service.UserService;

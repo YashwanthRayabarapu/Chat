@@ -1,6 +1,5 @@
 package com.RealTime.Chat.model;
 
-import com.fasterxml.jackson.annotation.JsonValue;
 import io.micrometer.common.util.StringUtils;
 import lombok.RequiredArgsConstructor;
 

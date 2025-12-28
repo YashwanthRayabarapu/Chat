@@ -4,7 +4,6 @@ import com.RealTime.Chat.dto.ChatMessage;
 import com.RealTime.Chat.service.KafkaMessageProducer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.handler.annotation.MessageMapping;
-import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
 
 import java.time.LocalDateTime;
