@@ -70,6 +70,13 @@ app:
       - application/pdf
   images:
     path: disk-C #dummy path
+  auth:
+    jwt-secret: change-me-dev-secret-change-me-dev-secret
+    jwt-expiration-minutes: 720  # 12 hours
+    cookie-name: chat_token
+    cookie-max-age-seconds: 43200  # 12 hours (matches JWT expiration)
+    cookie-secure: false  # Set to true in production with HTTPS
+
 
 chat-room:
   num-partitions: 50

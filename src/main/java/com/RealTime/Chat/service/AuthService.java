@@ -106,6 +106,7 @@ public class AuthService {
         return AuthUserDto.builder()
                 .id(user.getId())
                 .username(user.getUsername())
+                .displayName(user.getDisplayName())
                 // For now everyone is a regular USER; this can be extended later.
                 .roles(List.of("USER"))
                 .build();
@@ -130,5 +131,30 @@ public class AuthService {
     private boolean passwordValidation(String rawPassword) {
         String regex = "^(?=.*[0-9])(?=.*[A-Z])(?=.*[@#$%^&+=]).{5,}$";
         return rawPassword.matches(regex);
+    }
+
+    /**
+     * Validate JWT token and extract user information
+     * @param token JWT token string
+     * @return AuthUserDto if token is valid, null otherwise
+     */
+    public AuthUserDto validateToken(String token) {
+        try {
+            byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+            
+            var claims = Jwts.parser()
+                    .verifyWith(Keys.hmacShaKeyFor(keyBytes))
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            UUID userId = UUID.fromString(claims.getSubject());
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+
+            return toAuthUser(user);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }
