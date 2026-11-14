@@ -23,6 +23,7 @@ public class ChatRoom {
 
     private String name;
 
+    @Column(name = "is_group_chat", nullable = false)
     private boolean groupChat;
 
     private LocalDateTime createdAt = LocalDateTime.now();;

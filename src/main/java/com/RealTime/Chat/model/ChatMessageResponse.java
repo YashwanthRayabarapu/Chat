@@ -12,20 +12,30 @@ public class ChatMessageResponse {
     private String uuid;
     private UUID chatRoomId;
     private UUID senderId;
+    private String senderName;
     private String content;
     private String type;
-    private long sequenceNumber;      // ORDERING
+    private long sequenceNumber;
     private String timestamp;
 
     public static ChatMessageResponse from(Message msg) {
+        String senderName = "User";
+        if (msg.getSender() != null) {
+            if (msg.getSender().getDisplayName() != null && !msg.getSender().getDisplayName().isBlank()) {
+                senderName = msg.getSender().getDisplayName();
+            } else if (msg.getSender().getUsername() != null) {
+                senderName = msg.getSender().getUsername();
+            }
+        }
         return ChatMessageResponse.builder()
                 .uuid(msg.getUuid())
                 .chatRoomId(msg.getChatRoom().getId())
                 .senderId(msg.getSender().getId())
+                .senderName(senderName)
                 .content(msg.getContent())
-                .type(msg.getType().getValue())
-                .sequenceNumber(msg.getSequenceNumber())
-                .timestamp(msg.getTimestamp().toString())
+                .type(msg.getType() == null ? "Text" : msg.getType().getValue())
+                .sequenceNumber(msg.getSequenceNumber() == null ? 0L : msg.getSequenceNumber())
+                .timestamp(msg.getTimestamp() == null ? "" : msg.getTimestamp().toString())
                 .build();
     }
 }

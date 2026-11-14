@@ -17,12 +17,18 @@ public class ChatParticipant {
     private UUID id;
     private String displayName;
     private String avatarUrl;
+    private boolean online;
 
     public static ChatParticipant fromEntity(User user) {
+        String name = user.getDisplayName();
+        if (name == null || name.isBlank()) {
+            name = user.getUsername() != null ? user.getUsername() : "User";
+        }
         return ChatParticipant.builder()
                 .id(user.getId())
-                .displayName(user.getDisplayName())
+                .displayName(name)
                 .avatarUrl(user.getAvatarUrl())
+                .online(user.isOnline())
                 .build();
     }
 }

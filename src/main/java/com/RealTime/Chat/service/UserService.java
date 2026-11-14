@@ -73,9 +73,34 @@ public class UserService {
         return mapToUserResponse(viewer, target);
     }
 
+    public List<UserResponse> listUsers() {
+        return userRepository.findAll().stream()
+                .map(this::toPublicUser)
+                .toList();
+    }
+
+    private UserResponse toPublicUser(User user) {
+        String name = user.getDisplayName();
+        if (name == null || name.isBlank()) {
+            name = user.getUsername();
+        }
+        return UserResponse.builder()
+                .id(user.getId())
+                .displayName(name)
+                .email(user.getEmail())
+                .avatarUrl(user.getAvatarUrl())
+                .statusMessage(user.getStatusMessage())
+                .lastSeenAt(user.getLastSeenAt())
+                .online(user.isOnline())
+                .build();
+    }
+
     public UserResponse mapToUserResponse(User viewer, User target) {
         boolean isContact = privacyService.isContact(viewer, target);
         UserPrivacySettings p = target.getPrivacySettings();
+        if (p == null) {
+            return toPublicUser(target);
+        }
 
         return UserResponse.builder()
                 .id(target.getId())

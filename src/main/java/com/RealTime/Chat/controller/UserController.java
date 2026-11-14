@@ -1,8 +1,11 @@
 package com.RealTime.Chat.controller;
 
+import com.RealTime.Chat.config.AuthContext;
 import com.RealTime.Chat.model.FriendRequest;
 import com.RealTime.Chat.model.UserResponse;
+import com.RealTime.Chat.service.PresenceService;
 import com.RealTime.Chat.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,6 +19,23 @@ import java.util.UUID;
 public class UserController {
 
     private final UserService userService;
+    private final PresenceService presenceService;
+    private final AuthContext authContext;
+
+    @GetMapping
+    public List<UserResponse> listUsers(HttpServletRequest request) {
+        authContext.require(request);
+        return userService.listUsers();
+    }
+
+    @PostMapping("/presence")
+    public ResponseEntity<Void> presence(
+            @RequestBody PresenceRequest body,
+            HttpServletRequest request) {
+        boolean online = body == null || body.online() == null || body.online();
+        presenceService.setOnline(authContext.require(request).getId(), online);
+        return ResponseEntity.ok().build();
+    }
 
     @PostMapping("/{currentUserId}/friends")
     public ResponseEntity<UserResponse> addFriend(
@@ -36,5 +56,8 @@ public class UserController {
             @PathVariable UUID targetId) {
 
         return ResponseEntity.ok(userService.getUser(viewerId, targetId));
+    }
+
+    public record PresenceRequest(Boolean online) {
     }
 }

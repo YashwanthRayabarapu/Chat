@@ -1,15 +1,25 @@
 package com.RealTime.Chat.service;
 
 import com.RealTime.Chat.dto.ChatMessage;
+import com.RealTime.Chat.entity.ChatRoom;
 import com.RealTime.Chat.entity.Message;
+import com.RealTime.Chat.entity.User;
+import com.RealTime.Chat.model.ChatMessageResponse;
 import com.RealTime.Chat.model.MessageType;
 import com.RealTime.Chat.repository.ChatRoomRepository;
+import com.RealTime.Chat.repository.ChatRoomUserRepository;
 import com.RealTime.Chat.repository.MessageRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -17,20 +27,88 @@ public class MessageService {
 
     private final MessageRepository messageRepository;
     private final ChatRoomRepository chatRoomRepository;
+    private final ChatRoomUserRepository chatRoomUserRepository;
     private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
-    public Message storeIncomingMessage(ChatMessage dto, long kafkaOffSet) {
+    @Transactional
+    public List<ChatMessageResponse> history(UUID roomId, UUID userId) {
+        requireMember(roomId, userId);
+        return messageRepository.findHistory(roomId).stream()
+                .map(ChatMessageResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public ChatMessageResponse sendText(UUID roomId, UUID senderId, String content) {
+        if (content == null || content.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be empty");
+        }
+        requireMember(roomId, senderId);
+
+        ChatRoom room = chatRoomRepository.findById(roomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+        User sender = userRepository.findById(senderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
         Message msg = new Message();
-        msg.setUuid(dto.getUuid());
-        msg.setSequenceNumber(kafkaOffSet);  // ORDERING
-        msg.setContent(dto.getContent());
-        msg.setType(MessageType.of(dto.getType()));
+        msg.setUuid(UUID.randomUUID().toString());
+        msg.setContent(content.trim());
+        msg.setType(MessageType.TEXT);
         msg.setTimestamp(LocalDateTime.now());
-        msg.setMetadata(dto.getMetadata());
+        msg.setChatRoom(room);
+        msg.setSender(sender);
+        msg.setSequenceNumber(messageRepository.countByChatRoom_Id(roomId) + 1);
+        Message saved = messageRepository.save(msg);
 
-        msg.setChatRoom(chatRoomRepository.getReferenceById(dto.getChatRoomId()));
-        msg.setSender(userRepository.getReferenceById(dto.getSenderId()));
+        room.setLastMessage(saved);
+        chatRoomRepository.save(room);
 
-        return messageRepository.save(msg);
+        ChatMessageResponse response = ChatMessageResponse.from(saved);
+        messagingTemplate.convertAndSend("/topic/chatroom." + roomId, response);
+        return response;
+    }
+
+    @Transactional
+    public Message storeIncomingMessage(ChatMessage dto, long kafkaOffSet) {
+        if (dto.getChatRoomId() == null || dto.getSenderId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message is missing a sender or conversation");
+        }
+        return sendStored(
+                dto.getChatRoomId(),
+                dto.getSenderId(),
+                dto.getContent(),
+                dto.getType(),
+                dto.getUuid(),
+                kafkaOffSet
+        );
+    }
+
+    private Message sendStored(UUID roomId, UUID senderId, String content, String type, String uuid, long sequence) {
+        requireMember(roomId, senderId);
+        ChatRoom room = chatRoomRepository.findById(roomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+        User sender = userRepository.findById(senderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        Message msg = new Message();
+        msg.setUuid(uuid == null ? UUID.randomUUID().toString() : uuid);
+        msg.setContent(content);
+        msg.setType(MessageType.of(type));
+        msg.setTimestamp(LocalDateTime.now());
+        msg.setChatRoom(room);
+        msg.setSender(sender);
+        msg.setSequenceNumber(sequence);
+        Message saved = messageRepository.save(msg);
+        room.setLastMessage(saved);
+        chatRoomRepository.save(room);
+        messagingTemplate.convertAndSend("/topic/chatroom." + roomId, ChatMessageResponse.from(saved));
+        return saved;
+    }
+
+    private void requireMember(UUID roomId, UUID userId) {
+        if (!chatRoomUserRepository.existsByUser_IdAndChatRoom_Id(userId, roomId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not part of this conversation");
+        }
     }
 }

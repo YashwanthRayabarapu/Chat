@@ -31,6 +31,7 @@ public class ChatRoomUser {
 
     private LocalDateTime joinedAt = LocalDateTime.now();
 
+    @Column(name = "is_admin")
     private boolean isAdmin;
 
     private LocalDateTime mutedUntil;

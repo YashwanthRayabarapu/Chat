@@ -6,9 +6,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Type;
-import com.vladmihalcea.hibernate.type.json.JsonType;
-
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -27,8 +26,8 @@ public class Message {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true, updatable = false)
-    private String uuid; // for Kafka and client ordering
+    @Column(unique = true, updatable = false)
+    private String uuid;
 
     @ManyToOne
     @JoinColumn(name = "chat_room_id", nullable = false)
@@ -41,15 +40,17 @@ public class Message {
     @Column(columnDefinition = "TEXT")
     private String content;
 
+    @Enumerated(EnumType.STRING)
     private MessageType type;
 
+    @Column(name = "created_at")
     private LocalDateTime timestamp;
 
     private LocalDateTime editedAt;
 
     private boolean deletedForEveryone;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, Object> metadata;
 

@@ -38,6 +38,8 @@ public class AuthController {
         userReq.setPhoneNumber(body.phoneNumber());
         userReq.setUsername(body.username());
         userReq.setDisplayName(body.displayName());
+        userReq.setEmail(body.email());
+        userReq.setAvatarUrl(body.avatarUrl());
 
         LoginResponse resp = authService.register(userReq, body.password());
         
@@ -80,7 +82,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletResponse response) {
+    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        authService.markOffline(getTokenFromCookie(request));
         // Clear the auth cookie
         Cookie cookie = new Cookie(cookieName, null);
         cookie.setHttpOnly(true);
@@ -126,6 +129,8 @@ public class AuthController {
             String phoneNumber,
             String username,
             String displayName,
+            String email,
+            String avatarUrl,
             String password
     ) {
     }

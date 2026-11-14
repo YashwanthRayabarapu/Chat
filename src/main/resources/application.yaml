@@ -8,6 +8,9 @@ spring:
     url: jdbc:postgresql://localhost:5432/visrambhalapa
     username: postgres
     password: postgres
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
   jpa:
     hibernate:
       ddl-auto: update
@@ -24,6 +27,9 @@ spring:
     baseline-on-migrate: true
     locations: classpath:db/migration
     baseline-version: 0
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
   kafka:
     bootstrap-servers: localhost:9092
     # Producer config
@@ -70,6 +76,8 @@ app:
       - application/pdf
   images:
     path: disk-C #dummy path
+  kafka:
+    enabled: false
   auth:
     jwt-secret: change-me-dev-secret-change-me-dev-secret
     jwt-expiration-minutes: 720  # 12 hours

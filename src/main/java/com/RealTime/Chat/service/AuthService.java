@@ -11,18 +11,19 @@ import io.jsonwebtoken.security.Keys;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -30,17 +31,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    /**
-     * Keeps track of the last time a given user called login.
-     * Key = username, Value = time of last successful login attempt (accepted or
-     * rejected).
-     */
-    private final Map<String, Instant> lastLoginAttemptByUser = new ConcurrentHashMap<>();
-
-    /**
-     * Minimum gap between two login calls from the same user.
-     */
-    private static final Duration MIN_LOGIN_GAP = Duration.ofSeconds(5);
+    private final PresenceService presenceService;
 
     @Value("${app.auth.jwt-secret:change-me-dev-secret-change-me-dev-secret}")
     private String jwtSecret;
@@ -50,27 +41,47 @@ public class AuthService {
 
     @Transactional
     public LoginResponse register(CreateUserRequest req, String rawPassword) {
-
-        if (userRepository.existsByUsername(req.getUsername())) {
-            throw new RuntimeException("Username already exists");
+        String email = normalizeEmail(req.getEmail());
+        if (email == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is required");
         }
-        if (userRepository.existsByPhoneNumber(req.getPhoneNumber())) {
-            throw new RuntimeException("Phone number already exists");
+        if (req.getDisplayName() == null || req.getDisplayName().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required");
         }
         if (!passwordValidation(rawPassword)) {
-            throw new RuntimeException("Password is not as per standards");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters");
+        }
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");
+        }
+        if (req.getAvatarUrl() != null && req.getAvatarUrl().length() > 200_000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Profile picture is too large");
+        }
+
+        String username = resolveUsername(req.getUsername(), email);
+        if (userRepository.existsByUsername(username)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
+        }
+
+        String phone = blankToNull(req.getPhoneNumber());
+        if (phone != null && userRepository.existsByPhoneNumber(phone)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone number already exists");
         }
 
         User user = User.builder()
-                .phoneNumber(req.getPhoneNumber())
-                .username(req.getUsername())
-                .displayName(req.getDisplayName())
-                .createdAt(java.time.LocalDateTime.now())
-                .online(false)
+                .email(email)
+                .phoneNumber(phone)
+                .username(username)
+                .displayName(req.getDisplayName().trim())
+                .avatarUrl(blankToNull(req.getAvatarUrl()))
+                .createdAt(LocalDateTime.now())
+                .online(true)
+                .lastSeenAt(LocalDateTime.now())
                 .passwordHash(passwordEncoder.encode(rawPassword))
                 .build();
 
         userRepository.save(user);
+        presenceService.setOnline(user.getId(), true);
 
         AuthUserDto authUser = toAuthUser(user);
         String token = generateToken(user.getId(), authUser.getUsername(), authUser.getRoles());
@@ -78,44 +89,80 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest req) {
-        // Simple per-user throttling: do not allow repeated login calls within
-        // MIN_LOGIN_GAP
-        Instant now = Instant.now();
-        String username = req.getUsername();
-        Instant lastAttempt = lastLoginAttemptByUser.get(username);
-        if (lastAttempt != null && Duration.between(lastAttempt, now).compareTo(MIN_LOGIN_GAP) < 0) {
-            throw new RuntimeException("Too many requests. Please wait a few seconds before trying again.");
-        }
-        // Record this attempt time (even if credentials are wrong)
-        lastLoginAttemptByUser.put(username, now);
-
-        User user = userRepository.findByUsername(req.getUsername())
-                .orElseThrow(() -> new RuntimeException("Invalid username or password"));
-
-        if (user.getPasswordHash() == null ||
-                !passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
-            throw new RuntimeException("Invalid username or password");
+        if (req == null || req.getPassword() == null || req.getPassword().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
 
+        User user = findForLogin(req);
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+        }
+
+        presenceService.setOnline(user.getId(), true);
         AuthUserDto authUser = toAuthUser(user);
         String token = generateToken(user.getId(), authUser.getUsername(), authUser.getRoles());
         return new LoginResponse(authUser, token);
+    }
+
+    public void markOffline(String token) {
+        AuthUserDto user = validateToken(token);
+        if (user != null) {
+            presenceService.setOnline(user.getId(), false);
+        }
+    }
+
+    private User findForLogin(LoginRequest req) {
+        if (req.getEmail() != null && !req.getEmail().isBlank()) {
+            String email = normalizeEmail(req.getEmail());
+            return userRepository.findByEmailIgnoreCase(email)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+        }
+        if (req.getUsername() != null && !req.getUsername().isBlank()) {
+            return userRepository.findByUsername(req.getUsername().trim())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is required");
+    }
+
+    private String resolveUsername(String requested, String email) {
+        String base = requested == null ? "" : requested.trim();
+        if (base.isBlank()) {
+            int at = email.indexOf('@');
+            base = email.substring(0, at).replaceAll("[^a-zA-Z0-9]", "");
+        }
+        if (base.length() < 3) {
+            base = "user";
+        }
+        String candidate = base;
+        int suffix = 1;
+        while (userRepository.existsByUsername(candidate)) {
+            candidate = base + suffix++;
+        }
+        return candidate;
     }
 
     private AuthUserDto toAuthUser(User user) {
         return AuthUserDto.builder()
                 .id(user.getId())
                 .username(user.getUsername())
-                .displayName(user.getDisplayName())
-                // For now everyone is a regular USER; this can be extended later.
+                .displayName(displayName(user))
+                .email(user.getEmail())
+                .avatarUrl(user.getAvatarUrl())
+                .online(user.isOnline())
                 .roles(List.of("USER"))
                 .build();
+    }
+
+    private String displayName(User user) {
+        if (user.getDisplayName() != null && !user.getDisplayName().isBlank()) {
+            return user.getDisplayName();
+        }
+        return user.getUsername();
     }
 
     private String generateToken(UUID userId, String username, List<String> roles) {
         Instant now = Instant.now();
         Instant expiry = now.plus(jwtExpirationMinutes, ChronoUnit.MINUTES);
-
         byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
 
         return Jwts.builder()
@@ -129,19 +176,26 @@ public class AuthService {
     }
 
     private boolean passwordValidation(String rawPassword) {
-        String regex = "^(?=.*[0-9])(?=.*[A-Z])(?=.*[@#$%^&+=]).{5,}$";
-        return rawPassword.matches(regex);
+        return rawPassword != null && rawPassword.length() >= 6 && rawPassword.length() <= 72;
     }
 
-    /**
-     * Validate JWT token and extract user information
-     * @param token JWT token string
-     * @return AuthUserDto if token is valid, null otherwise
-     */
+    private String normalizeEmail(String email) {
+        if (email == null || email.isBlank() || !email.contains("@")) {
+            return null;
+        }
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
     public AuthUserDto validateToken(String token) {
         try {
             byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
-            
             var claims = Jwts.parser()
                     .verifyWith(Keys.hmacShaKeyFor(keyBytes))
                     .build()
@@ -149,9 +203,10 @@ public class AuthService {
                     .getPayload();
 
             UUID userId = UUID.fromString(claims.getSubject());
-            User user = userRepository.findById(userId)
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-
+            User user = userRepository.findById(userId).orElse(null);
+            if (user == null) {
+                return null;
+            }
             return toAuthUser(user);
         } catch (Exception e) {
             return null;
