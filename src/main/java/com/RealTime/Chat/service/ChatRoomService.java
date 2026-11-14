@@ -69,9 +69,12 @@ public class ChatRoomService {
         return mapToChatResponse(chatRoom, currentUserId);
     }
 
-    public LightweightChatRoomDto createGroupChat(CreateGroupChatRequest req) {
+    @Transactional
+    public LightweightChatRoomDto createGroupChat(
+            CreateGroupChatRequest req,
+            UUID authenticatedUserId) {
 
-        User creator = userRepository.findById(req.getCreatorId())
+        User creator = userRepository.findById(authenticatedUserId)
                 .orElseThrow(() -> new RuntimeException("User Not Found"));
 
         ChatRoom chatRoom = ChatRoom.builder()
@@ -83,19 +86,27 @@ public class ChatRoomService {
 
         chatRoomRepository.save(chatRoom);
 
-        for (UUID userId : req.getMembers()) {
-            User u = userRepository.findById(userId)
-                    .orElseThrow(() -> new RuntimeException("User Not Found"));
+        Set<UUID> memberIds = new LinkedHashSet<>();
+        memberIds.add(authenticatedUserId);
+        if (req.getMembers() != null) {
+            memberIds.addAll(req.getMembers());
+        }
+
+        for (UUID userId : memberIds) {
+            User member = userId.equals(authenticatedUserId)
+                    ? creator
+                    : userRepository.findById(userId)
+                        .orElseThrow(() -> new RuntimeException("User Not Found"));
 
             chatRoomUserRepository.save(ChatRoomUser.builder()
                     .chatRoom(chatRoom)
-                    .user(u)
-                    .isAdmin(userId.equals(req.getCreatorId()))
+                    .user(member)
+                    .isAdmin(userId.equals(authenticatedUserId))
                     .joinedAt(LocalDateTime.now())
                     .build());
         }
 
-        return mapToChatResponse(chatRoom, req.getCreatorId());
+        return mapToChatResponse(chatRoom, authenticatedUserId);
     }
 
     private Optional<ChatRoom> checkIfRoomAlreadyExists(UUID currentUserId, UUID friendId) {

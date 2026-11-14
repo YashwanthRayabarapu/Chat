@@ -1,0 +1,50 @@
+@startuml ChatMessageFlowchart
+!theme plain
+skinparam shadowing false
+start
+:Client sends ChatMessage to\n/app/chat.send over STOMP;
+:ChatController.receiveMessage(dto);
+if (dto.uuid is null?) then (yes)
+  :Generate UUID;
+else (no)
+  :Keep supplied UUID;
+endif
+:Call MessageService.storeIncomingMessage(dto,\nSystem.currentTimeMillis());
+if (chatRoomId or senderId missing?) then (yes)
+  :Return HTTP-style 400 exception\n(ResponseStatusException);
+  stop
+else (no)
+endif
+:Check room membership\n(ChatRoomUserRepository);
+if (sender is a room member?) then (no)
+  :Reject with 403 FORBIDDEN;
+  stop
+else (yes)
+endif
+:Load ChatRoom and User;
+if (room or user not found?) then (yes)
+  :Reject with 404 NOT_FOUND;
+  stop
+else (no)
+endif
+:Build Message entity\n(type, content, UUID, timestamp, sequence);
+:Save Message;
+:Update ChatRoom.lastMessage;
+:Save ChatRoom;
+:Convert saved entity to ChatMessageResponse;
+:Broadcast to /topic/chatroom.{roomId}\nusing SimpMessagingTemplate;
+:Subscribed room clients receive update;
+stop
+
+note right
+Important current-code observations:
+- senderId is accepted from the incoming DTO;
+  it is not taken from an authenticated STOMP Principal.
+- sequence is supplied by the caller path as
+  System.currentTimeMillis(), not a Kafka offset.
+- REST sendText() is a separate service path.
+- If Kafka consumer is enabled, it calls this
+  service and then broadcasts a second time;
+  MessageService already broadcasts once.
+end note
+@enduml

@@ -1,0 +1,91 @@
+@startuml ChatServiceArchitecture
+!theme plain
+left to right direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Angular Chat Client" as Client
+
+package "Spring Boot Chat Application" {
+  package "Web / Messaging Adapters" {
+    [ChatController\nSTOMP: /app/chat.send] as ChatController
+    [ChatRoomController\nREST: /ChatRoom/**] as RoomController
+    [NotificationController\nREST: /notifications/subscribe] as NotificationController
+    [WebSocketConfig\nSTOMP + SockJS] as WsConfig
+  }
+
+  package "Application Services" {
+    [MessageService] as MessageService
+    [ChatRoomService] as ChatRoomService
+    [AuthService] as AuthService
+    [UserService] as UserService
+    [NotificationService] as NotificationService
+    [ImageService] as ImageService
+    [PrivacyService] as PrivacyService
+    [PresenceService] as PresenceService
+  }
+
+  package "Persistence Adapters" {
+    [MessageRepository] as MessageRepo
+    [ChatRoomRepository] as RoomRepo
+    [ChatRoomUserRepository] as MembershipRepo
+    [UserRepository] as UserRepo
+    database "PostgreSQL" as DB
+  }
+
+  package "Realtime / Messaging" {
+    [SimpMessagingTemplate\nSTOMP publisher] as StompPublisher
+    [KafkaMessageProducer\nconditional: app.kafka.enabled] as KafkaProducer
+    [KafkaMessageConsumer\nconditional: app.kafka.enabled] as KafkaConsumer
+    [NotificationService\nSSE emitter registry] as SseRegistry
+    queue "Kafka topic: chat-room" as KafkaTopic
+  }
+}
+
+Client --> ChatController : STOMP SEND\n/app/chat.send
+Client --> WsConfig : SockJS connect\n/chatBox
+Client --> RoomController : HTTP REST
+Client --> NotificationController : HTTP GET subscribe
+
+ChatController --> MessageService : storeIncomingMessage(...)
+RoomController --> ChatRoomService : create / list / get rooms
+RoomController --> MessageService : history / sendText
+NotificationController --> NotificationService : registerClient()
+
+MessageService --> MessageRepo
+MessageService --> RoomRepo
+MessageService --> MembershipRepo
+MessageService --> UserRepo
+ChatRoomService --> RoomRepo
+ChatRoomService --> MembershipRepo
+ChatRoomService --> UserRepo
+MessageRepo --> DB
+RoomRepo --> DB
+MembershipRepo --> DB
+UserRepo --> DB
+
+MessageService --> StompPublisher : convertAndSend\n/topic/chatroom.{roomId}
+StompPublisher --> Client : room message updates
+WsConfig ..> StompPublisher : configures broker
+NotificationService --> SseRegistry : manages emitters
+SseRegistry --> Client : SSE notifications
+
+KafkaProducer ..> KafkaTopic : publishMessage()\nproducer method exists
+KafkaTopic ..> KafkaConsumer : @KafkaListener
+KafkaConsumer --> MessageService : storeIncomingMessage(...)
+KafkaConsumer --> StompPublisher : additional broadcast
+
+note bottom of KafkaProducer
+Current reviewed code: ChatController calls MessageService directly.
+No call to KafkaMessageProducer.publishMessage() was found in this path.
+Kafka producer/consumer are conditional components, not the active
+message-ingress path shown above.
+end note
+
+note right of KafkaConsumer
+Kafka consumer broadcasts after storeIncomingMessage().
+MessageService.sendStored() also broadcasts, so this path can
+produce duplicate STOMP broadcasts if Kafka consumption is enabled.
+end note
+@enduml

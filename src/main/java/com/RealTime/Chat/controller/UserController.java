@@ -7,8 +7,10 @@ import com.RealTime.Chat.service.PresenceService;
 import com.RealTime.Chat.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -40,22 +42,41 @@ public class UserController {
     @PostMapping("/{currentUserId}/friends")
     public ResponseEntity<UserResponse> addFriend(
             @PathVariable UUID currentUserId,
-            @RequestBody FriendRequest req) {
+            @RequestBody FriendRequest req,
+            HttpServletRequest request) {
 
-        return ResponseEntity.ok(userService.addFriend(currentUserId, req.getPhoneNumber()));
+        UUID authenticatedUserId = authContext.require(request).getId();
+        requireSameUser(currentUserId, authenticatedUserId);
+        return ResponseEntity.ok(userService.addFriend(authenticatedUserId, req.getPhoneNumber()));
     }
 
     @GetMapping("/{currentUserId}/friends")
-    public ResponseEntity<List<UserResponse>> getFriends(@PathVariable UUID currentUserId) {
-        return ResponseEntity.ok(userService.getFriends(currentUserId));
+    public ResponseEntity<List<UserResponse>> getFriends(
+            @PathVariable UUID currentUserId,
+            HttpServletRequest request) {
+        UUID authenticatedUserId = authContext.require(request).getId();
+        requireSameUser(currentUserId, authenticatedUserId);
+        return ResponseEntity.ok(userService.getFriends(authenticatedUserId));
     }
 
     @GetMapping("/{viewerId}/friend/{targetId}")
     public ResponseEntity<UserResponse> getFriend(
             @PathVariable UUID viewerId,
-            @PathVariable UUID targetId) {
+            @PathVariable UUID targetId,
+            HttpServletRequest request) {
 
-        return ResponseEntity.ok(userService.getUser(viewerId, targetId));
+        UUID authenticatedUserId = authContext.require(request).getId();
+        requireSameUser(viewerId, authenticatedUserId);
+        return ResponseEntity.ok(userService.getUser(authenticatedUserId, targetId));
+    }
+
+    private void requireSameUser(UUID requestedUserId, UUID authenticatedUserId) {
+        if (!authenticatedUserId.equals(requestedUserId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot access another user's data"
+            );
+        }
     }
 
     public record PresenceRequest(Boolean online) {

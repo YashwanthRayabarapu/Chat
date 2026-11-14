@@ -41,8 +41,8 @@ public class ChatRoomController {
             @RequestBody CreateGroupChatRequest req,
             HttpServletRequest request
     ) {
-        authContext.require(request);
-        return ResponseEntity.ok(chatRoomService.createGroupChat(req));
+        UUID authenticatedUserId = authContext.require(request).getId();
+        return ResponseEntity.ok(chatRoomService.createGroupChat(req, authenticatedUserId));
     }
 
     @GetMapping("/{chatRoomId}")
