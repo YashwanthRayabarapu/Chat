@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Entity
@@ -31,8 +32,11 @@ public class UserPrivacySettings {
     private boolean readReceiptsEnabled;
 
     @ElementCollection
-    @CollectionTable(name = "blocked_users", joinColumns = @JoinColumn(name = "user_id"))
+    @CollectionTable(
+            name = "blocked_users",
+            joinColumns = @JoinColumn(name = "privacy_settings_id")
+    )
     @Column(name = "blocked_user_id")
-    private List<Long> blockedUsers;
+    private List<UUID> blockedUsers;
 
 }

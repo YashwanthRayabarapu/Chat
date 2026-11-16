@@ -28,7 +28,7 @@ public class Message {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(unique = true, updatable = false)
+    @Column(unique = true, updatable = false, length = 64)
     private String uuid;
 
     @ManyToOne
