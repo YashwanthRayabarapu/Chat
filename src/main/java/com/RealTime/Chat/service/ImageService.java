@@ -3,11 +3,13 @@ package com.RealTime.Chat.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.util.unit.DataSize;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import javax.imageio.ImageIO;
 import java.util.UUID;
 
 @Service
@@ -16,26 +18,42 @@ public class ImageService {
     @Value("${app.images.path}")
     private String directory;
 
+    @Value("${app.media.max-size:20MB}")
+    private DataSize maxSize;
+
     public String saveProfile(Long roomId, MultipartFile file) throws IOException {
-        Path uploadPath = Paths.get(directory);
-        if (!Files.exists(uploadPath)) {
-            Files.createDirectories(uploadPath);
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("An image file is required");
+        }
+        if (file.getSize() > maxSize.toBytes()) {
+            throw new IllegalArgumentException("Image exceeds the configured upload size limit");
         }
 
-        String originalFilename = file.getOriginalFilename();
-        String fileExtension = "";
-        if (originalFilename != null && originalFilename.contains(".")) {
-            fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
+        String contentType = file.getContentType();
+        String extension;
+        if ("image/jpeg".equalsIgnoreCase(contentType)) {
+            extension = ".jpg";
+        } else if ("image/png".equalsIgnoreCase(contentType)) {
+            extension = ".png";
+        } else {
+            throw new IllegalArgumentException("Only JPEG and PNG images are supported");
         }
 
-        // Generate a unique filename using UUID
-        String uniqueFilename = "group_" + roomId + "_" + UUID.randomUUID().toString() + fileExtension;
-        Path filePath = uploadPath.resolve(uniqueFilename);
+        // Validate the file contents as well as the client-provided MIME type.
+        if (ImageIO.read(file.getInputStream()) == null) {
+            throw new IllegalArgumentException("The uploaded file is not a valid image");
+        }
 
-        // Save the file to disk
+        Path uploadPath = Paths.get(directory).toAbsolutePath().normalize();
+        Files.createDirectories(uploadPath);
+
+        String uniqueFilename = "group_" + roomId + "_" + UUID.randomUUID() + extension;
+        Path filePath = uploadPath.resolve(uniqueFilename).normalize();
+        if (!filePath.startsWith(uploadPath)) {
+            throw new IllegalArgumentException("Invalid upload path");
+        }
+
         Files.copy(file.getInputStream(), filePath);
-
-        // Return the relative URL path that the frontend will use to request the image
         return "/images/groups/" + uniqueFilename;
     }
 }

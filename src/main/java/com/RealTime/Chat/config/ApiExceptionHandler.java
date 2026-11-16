@@ -1,6 +1,8 @@
 package com.RealTime.Chat.config;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -11,6 +13,8 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleStatus(ResponseStatusException ex) {
@@ -24,16 +28,10 @@ public class ApiExceptionHandler {
                 .body(Map.of("message", "That email or username is already registered."));
     }
 
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, String>> handleRuntime(RuntimeException ex) {
-        String message = ex.getMessage() == null ? "Request failed" : ex.getMessage();
-        HttpStatus status = HttpStatus.BAD_REQUEST;
-        String lower = message.toLowerCase();
-        if (lower.contains("invalid email") || lower.contains("invalid username") || lower.contains("invalid password")) {
-            status = HttpStatus.UNAUTHORIZED;
-        } else if (lower.contains("already")) {
-            status = HttpStatus.CONFLICT;
-        }
-        return ResponseEntity.status(status).body(Map.of("message", message));
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, String>> handleUnexpected(Exception ex) {
+        log.error("Unhandled request failure", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("message", "An unexpected error occurred."));
     }
 }

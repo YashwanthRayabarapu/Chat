@@ -9,6 +9,8 @@ import com.RealTime.Chat.repository.UserRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.transaction.Transactional;
+import jakarta.annotation.PostConstruct;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -33,11 +35,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final PresenceService presenceService;
 
-    @Value("${app.auth.jwt-secret:change-me-dev-secret-change-me-dev-secret}")
+    @Value("${app.auth.jwt-secret}")
     private String jwtSecret;
 
     @Value("${app.auth.jwt-expiration-minutes:720}")
     private long jwtExpirationMinutes;
+
+    @PostConstruct
+    void validateJwtConfiguration() {
+        if (jwtSecret == null || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException(
+                    "app.auth.jwt-secret must be configured with at least 32 UTF-8 bytes"
+            );
+        }
+    }
 
     @Transactional
     public LoginResponse register(CreateUserRequest req, String rawPassword) {
@@ -49,7 +60,10 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required");
         }
         if (!passwordValidation(rawPassword)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password must be between 12 and 72 characters"
+            );
         }
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");
@@ -176,7 +190,7 @@ public class AuthService {
     }
 
     private boolean passwordValidation(String rawPassword) {
-        return rawPassword != null && rawPassword.length() >= 6 && rawPassword.length() <= 72;
+        return rawPassword != null && rawPassword.length() >= 12 && rawPassword.length() <= 72;
     }
 
     private String normalizeEmail(String email) {
@@ -208,7 +222,7 @@ public class AuthService {
                 return null;
             }
             return toAuthUser(user);
-        } catch (Exception e) {
+        } catch (JwtException | IllegalArgumentException e) {
             return null;
         }
     }
