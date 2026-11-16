@@ -113,6 +113,7 @@ public class ChatRoomService {
         return chatRoomRepository.checkIfRoomAlreadyExists(currentUserId, friendId);
     }
 
+    @Transactional
     public LightweightChatRoomDto getChatRoomById(UUID chatRoomId, UUID currentUserId) {
         ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId)
                 .orElseThrow(() -> new RuntimeException("ChatRoom not Found"));

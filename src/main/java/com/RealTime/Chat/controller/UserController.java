@@ -26,8 +26,8 @@ public class UserController {
 
     @GetMapping
     public List<UserResponse> listUsers(HttpServletRequest request) {
-        authContext.require(request);
-        return userService.listUsers();
+        UUID viewerId = authContext.require(request).getId();
+        return userService.listUsers(viewerId);
     }
 
     @PostMapping("/presence")
