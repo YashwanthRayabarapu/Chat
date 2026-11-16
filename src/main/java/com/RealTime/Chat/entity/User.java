@@ -23,7 +23,10 @@ public class User {
     @Column(nullable = false, unique = true)
     private String username;
 
-    @Column(nullable = false, unique = true)
+    @Column(unique = true)
+    private String email;
+
+    @Column(unique = true)
     private String phoneNumber;
 
     /**
@@ -34,6 +37,7 @@ public class User {
 
     private String displayName;
 
+    @Column(columnDefinition = "TEXT")
     private String avatarUrl;
 
     private String statusMessage;

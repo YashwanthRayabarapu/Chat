@@ -3,8 +3,10 @@ package com.RealTime.Chat.config;
 import com.RealTime.Chat.dto.ChatMessage;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.LongDeserializer;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
@@ -14,6 +16,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Configuration
+@EnableKafka
+@ConditionalOnProperty(name = "app.kafka.enabled", havingValue = "true")
 public class KafkaConsumerConfig {
 
     @Bean

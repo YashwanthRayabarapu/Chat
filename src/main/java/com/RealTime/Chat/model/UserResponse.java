@@ -11,6 +11,7 @@ import java.util.UUID;
 public class UserResponse {
     private UUID id;
     private String displayName;
+    private String email;
     private String avatarUrl;
     private String statusMessage;
     private LocalDateTime lastSeenAt;

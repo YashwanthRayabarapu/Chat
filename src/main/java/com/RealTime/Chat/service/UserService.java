@@ -3,10 +3,8 @@ package com.RealTime.Chat.service;
 import com.RealTime.Chat.entity.Friend;
 import com.RealTime.Chat.entity.User;
 import com.RealTime.Chat.entity.UserPrivacySettings;
-import com.RealTime.Chat.model.CreateUserRequest;
 import com.RealTime.Chat.model.UserResponse;
 import com.RealTime.Chat.repository.FriendRepository;
-import com.RealTime.Chat.repository.UserPrivacyRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -75,9 +73,34 @@ public class UserService {
         return mapToUserResponse(viewer, target);
     }
 
+    public List<UserResponse> listUsers() {
+        return userRepository.findAll().stream()
+                .map(this::toPublicUser)
+                .toList();
+    }
+
+    private UserResponse toPublicUser(User user) {
+        String name = user.getDisplayName();
+        if (name == null || name.isBlank()) {
+            name = user.getUsername();
+        }
+        return UserResponse.builder()
+                .id(user.getId())
+                .displayName(name)
+                .email(user.getEmail())
+                .avatarUrl(user.getAvatarUrl())
+                .statusMessage(user.getStatusMessage())
+                .lastSeenAt(user.getLastSeenAt())
+                .online(user.isOnline())
+                .build();
+    }
+
     public UserResponse mapToUserResponse(User viewer, User target) {
         boolean isContact = privacyService.isContact(viewer, target);
         UserPrivacySettings p = target.getPrivacySettings();
+        if (p == null) {
+            return toPublicUser(target);
+        }
 
         return UserResponse.builder()
                 .id(target.getId())

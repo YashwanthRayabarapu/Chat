@@ -69,9 +69,12 @@ public class ChatRoomService {
         return mapToChatResponse(chatRoom, currentUserId);
     }
 
-    public LightweightChatRoomDto createGroupChat(CreateGroupChatRequest req) {
+    @Transactional
+    public LightweightChatRoomDto createGroupChat(
+            CreateGroupChatRequest req,
+            UUID authenticatedUserId) {
 
-        User creator = userRepository.findById(req.getCreatorId())
+        User creator = userRepository.findById(authenticatedUserId)
                 .orElseThrow(() -> new RuntimeException("User Not Found"));
 
         ChatRoom chatRoom = ChatRoom.builder()
@@ -83,19 +86,27 @@ public class ChatRoomService {
 
         chatRoomRepository.save(chatRoom);
 
-        for (UUID userId : req.getMembers()) {
-            User u = userRepository.findById(userId)
-                    .orElseThrow(() -> new RuntimeException("User Not Found"));
+        Set<UUID> memberIds = new LinkedHashSet<>();
+        memberIds.add(authenticatedUserId);
+        if (req.getMembers() != null) {
+            memberIds.addAll(req.getMembers());
+        }
+
+        for (UUID userId : memberIds) {
+            User member = userId.equals(authenticatedUserId)
+                    ? creator
+                    : userRepository.findById(userId)
+                        .orElseThrow(() -> new RuntimeException("User Not Found"));
 
             chatRoomUserRepository.save(ChatRoomUser.builder()
                     .chatRoom(chatRoom)
-                    .user(u)
-                    .isAdmin(userId.equals(req.getCreatorId()))
+                    .user(member)
+                    .isAdmin(userId.equals(authenticatedUserId))
                     .joinedAt(LocalDateTime.now())
                     .build());
         }
 
-        return mapToChatResponse(chatRoom, req.getCreatorId());
+        return mapToChatResponse(chatRoom, authenticatedUserId);
     }
 
     private Optional<ChatRoom> checkIfRoomAlreadyExists(UUID currentUserId, UUID friendId) {
@@ -109,41 +120,43 @@ public class ChatRoomService {
     }
 
     public List<LightweightChatRoomDto> getAllChatRooms(UUID currentUserId) {
+        Map<UUID, ChatRoom> unique = new LinkedHashMap<>();
+        for (ChatRoom room : chatRoomRepository.findAllForUser(currentUserId)) {
+            unique.putIfAbsent(room.getId(), room);
+        }
 
-        List<LightweightChatRoomDto> rooms = chatRoomRepository.findChatRoomsByUserId(currentUserId);
+        List<ChatRoom> ordered = new ArrayList<>(unique.values());
+        ordered.sort(this::compareByLatestMessage);
 
-        if (rooms.isEmpty()) return rooms;
-
-        List<UUID> chatRoomIds = rooms.stream()
-                .map(LightweightChatRoomDto::getChatRoomId)
+        return ordered.stream()
+                .map(room -> mapToChatResponse(room, currentUserId))
                 .toList();
+    }
 
-        Map<UUID, List<ChatParticipant>> participantsMap = chatRoomUserRepository
-                .findByChatRoomIds(chatRoomIds)
-                .stream()
-                .collect(Collectors.groupingBy(
-                        cru -> cru.getChatRoom().getId(),
-                        Collectors.mapping(
-                                cru -> ChatParticipant.fromEntity(cru.getUser()),
-                                Collectors.toList())
-                ));
-
-        rooms.forEach(dto -> {
-            dto.setParticipants(
-                    participantsMap.getOrDefault(dto.getChatRoomId(), Collections.emptyList())
-            );
-
-            if (!dto.isGroupChat() && (dto.getName() == null || dto.getName().isEmpty())) {
-                dto.setName(resolvePrivateChatName(dto.getChatRoomId(), currentUserId, participantsMap));
+    private int compareByLatestMessage(ChatRoom left, ChatRoom right) {
+        LocalDateTime leftTime = left.getLastMessage() != null ? left.getLastMessage().getTimestamp() : null;
+        LocalDateTime rightTime = right.getLastMessage() != null ? right.getLastMessage().getTimestamp() : null;
+        if (leftTime == null && rightTime == null) {
+            LocalDateTime leftCreated = left.getCreatedAt();
+            LocalDateTime rightCreated = right.getCreatedAt();
+            if (leftCreated == null || rightCreated == null) {
+                return 0;
             }
-        });
-
-        return rooms;
+            return rightCreated.compareTo(leftCreated);
+        }
+        if (leftTime == null) {
+            return 1;
+        }
+        if (rightTime == null) {
+            return -1;
+        }
+        return rightTime.compareTo(leftTime);
     }
 
     private LightweightChatRoomDto mapToChatResponse(ChatRoom chatRoom, UUID currentUserId) {
-        List<ChatParticipant> participants = chatRoom.getParticipants()
-                .stream()
+        List<ChatParticipant> participants = chatRoom.getParticipants() == null
+                ? List.of()
+                : chatRoom.getParticipants().stream()
                 .map(cru -> ChatParticipant.fromEntity(cru.getUser()))
                 .toList();
 

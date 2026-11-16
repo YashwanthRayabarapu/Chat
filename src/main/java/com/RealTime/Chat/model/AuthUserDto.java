@@ -11,6 +11,10 @@ import java.util.UUID;
 public class AuthUserDto {
     private UUID id;
     private String username;
+    private String displayName;
+    private String email;
+    private String avatarUrl;
+    private boolean online;
     private List<String> roles;
 }
 

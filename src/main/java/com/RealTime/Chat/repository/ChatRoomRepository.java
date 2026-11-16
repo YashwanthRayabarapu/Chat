@@ -4,6 +4,7 @@ import com.RealTime.Chat.dto.LightweightChatRoomDto;
 import com.RealTime.Chat.entity.ChatRoom;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -24,6 +25,18 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, UUID> {
             """, nativeQuery = true
     )
     Optional<ChatRoom> checkIfRoomAlreadyExists(UUID currentUserId, UUID friendId);
+
+    @Query("""
+            select distinct cr from ChatRoom cr
+            left join fetch cr.participants p
+            left join fetch p.user
+            left join fetch cr.lastMessage
+            where exists (
+                select 1 from ChatRoomUser cru
+                where cru.chatRoom = cr and cru.user.id = :userId
+            )
+            """)
+    List<ChatRoom> findAllForUser(@Param("userId") UUID userId);
 
 
     @Query(value = "SELECT " +
