@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.kafka.enabled", havingValue = "true")
 public class KafkaMessageProducer {
-    private final KafkaTemplate<UUID, ChatMessage> kafkaTemplate;
+    private final KafkaTemplate<String, ChatMessage> kafkaTemplate;
 
     public void publishMessage(ChatMessage messageDto) {
         log.info("Received Message:{}", messageDto);
@@ -27,8 +27,8 @@ public class KafkaMessageProducer {
             messageDto.setUuid(UUID.randomUUID().toString());
         }
 
-        CompletableFuture<SendResult<UUID, ChatMessage>> future =
-                kafkaTemplate.send(topic, messageDto.getChatRoomId(), messageDto);
+        CompletableFuture<SendResult<String, ChatMessage>> future =
+                kafkaTemplate.send(topic, messageDto.getChatRoomId().toString(), messageDto);
 
         future.whenComplete((result, ex) -> {
             if (ex != null) {
