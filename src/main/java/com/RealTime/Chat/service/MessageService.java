@@ -4,6 +4,7 @@ import com.RealTime.Chat.dto.ChatMessage;
 import com.RealTime.Chat.entity.ChatRoom;
 import com.RealTime.Chat.entity.Message;
 import com.RealTime.Chat.entity.User;
+import com.RealTime.Chat.event.MessageCreatedEvent;
 import com.RealTime.Chat.model.ChatMessageResponse;
 import com.RealTime.Chat.model.MessageType;
 import com.RealTime.Chat.repository.ChatRoomRepository;
@@ -12,7 +13,8 @@ import com.RealTime.Chat.repository.MessageRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -29,12 +31,17 @@ public class MessageService {
     private final ChatRoomRepository chatRoomRepository;
     private final ChatRoomUserRepository chatRoomUserRepository;
     private final UserRepository userRepository;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public List<ChatMessageResponse> history(UUID roomId, UUID userId) {
+    public List<ChatMessageResponse> history(UUID roomId, UUID userId, int page, int size) {
         requireMember(roomId, userId);
-        return messageRepository.findHistory(roomId).stream()
+        if (page < 0 || size < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be non-negative and size must be positive");
+        }
+
+        int boundedSize = Math.min(size, 100);
+        return messageRepository.findHistory(roomId, PageRequest.of(page, boundedSize)).stream()
                 .map(ChatMessageResponse::from)
                 .toList();
     }
@@ -65,7 +72,7 @@ public class MessageService {
         chatRoomRepository.save(room);
 
         ChatMessageResponse response = ChatMessageResponse.from(saved);
-        messagingTemplate.convertAndSend("/topic/chatroom." + roomId, response);
+        eventPublisher.publishEvent(new MessageCreatedEvent(roomId, response));
         return response;
     }
 
@@ -102,7 +109,7 @@ public class MessageService {
         Message saved = messageRepository.save(msg);
         room.setLastMessage(saved);
         chatRoomRepository.save(room);
-        messagingTemplate.convertAndSend("/topic/chatroom." + roomId, ChatMessageResponse.from(saved));
+        eventPublisher.publishEvent(new MessageCreatedEvent(roomId, ChatMessageResponse.from(saved)));
         return saved;
     }
 

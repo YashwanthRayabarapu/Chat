@@ -14,7 +14,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(@NonNull StompEndpointRegistry registry) {
         registry.addEndpoint("/chatBox")
-                .setAllowedOriginPatterns("http://localhost:4200", "http://localhost:3000", "*")
+                .setAllowedOriginPatterns("http://localhost:4200", "http://localhost:3000")
                 .withSockJS();
     }
 
