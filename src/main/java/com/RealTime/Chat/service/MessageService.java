@@ -77,6 +77,24 @@ public class MessageService {
     }
 
     @Transactional
+    public Message storeIncomingMessage(ChatMessage dto, UUID authenticatedSenderId) {
+        if (dto == null || dto.getChatRoomId() == null || authenticatedSenderId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Message is missing a sender or conversation"
+            );
+        }
+        return sendStored(
+                dto.getChatRoomId(),
+                authenticatedSenderId,
+                dto.getContent(),
+                dto.getType(),
+                dto.getUuid(),
+                System.currentTimeMillis()
+        );
+    }
+
+    @Transactional
     public Message storeIncomingMessage(ChatMessage dto, long kafkaOffSet) {
         if (dto.getChatRoomId() == null || dto.getSenderId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message is missing a sender or conversation");

@@ -73,9 +73,10 @@ public class UserService {
         return mapToUserResponse(viewer, target);
     }
 
-    public List<UserResponse> listUsers() {
+    public List<UserResponse> listUsers(UUID viewerId) {
+        User viewer = getUserById(viewerId);
         return userRepository.findAll().stream()
-                .map(this::toPublicUser)
+                .map(target -> mapToUserResponse(viewer, target))
                 .toList();
     }
 
@@ -87,7 +88,7 @@ public class UserService {
         return UserResponse.builder()
                 .id(user.getId())
                 .displayName(name)
-                .email(user.getEmail())
+                // Email addresses are private account identifiers, not directory fields.
                 .avatarUrl(user.getAvatarUrl())
                 .statusMessage(user.getStatusMessage())
                 .lastSeenAt(user.getLastSeenAt())
