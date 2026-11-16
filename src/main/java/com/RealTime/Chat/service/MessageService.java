@@ -12,6 +12,7 @@ import com.RealTime.Chat.repository.MessageRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,9 +33,14 @@ public class MessageService {
     private final SimpMessagingTemplate messagingTemplate;
 
     @Transactional
-    public List<ChatMessageResponse> history(UUID roomId, UUID userId) {
+    public List<ChatMessageResponse> history(UUID roomId, UUID userId, int page, int size) {
         requireMember(roomId, userId);
-        return messageRepository.findHistory(roomId).stream()
+        if (page < 0 || size < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be non-negative and size must be positive");
+        }
+
+        int boundedSize = Math.min(size, 100);
+        return messageRepository.findHistory(roomId, PageRequest.of(page, boundedSize)).stream()
                 .map(ChatMessageResponse::from)
                 .toList();
     }

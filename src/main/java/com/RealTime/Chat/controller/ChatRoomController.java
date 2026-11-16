@@ -67,8 +67,10 @@ public class ChatRoomController {
     @GetMapping("/{chatRoomId}/messages")
     public List<ChatMessageResponse> messages(
             @PathVariable UUID chatRoomId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size,
             HttpServletRequest request) {
-        return messageService.history(chatRoomId, authContext.require(request).getId());
+        return messageService.history(chatRoomId, authContext.require(request).getId(), page, size);
     }
 
     @PostMapping("/{chatRoomId}/messages")
