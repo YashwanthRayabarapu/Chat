@@ -5,16 +5,16 @@ spring:
     leak-detection-threshold: 20000
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5432/visrambhalapa
-    username: postgres
-    password: postgres
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jackson:
     serialization:
       write-dates-as-timestamps: false
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -31,10 +31,10 @@ spring:
     exclude:
       - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     # Producer config
     producer:
-      key-serializer: org.apache.kafka.common.serialization.LongSerializer
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       acks: all
       retries: 3
@@ -44,7 +44,7 @@ spring:
     # Consumer config
     consumer:
       group-id: chat-server
-      key-deserializer: org.apache.kafka.common.serialization.LongDeserializer
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       auto-offset-reset: earliest
       enable-auto-commit: false
@@ -79,7 +79,7 @@ app:
   kafka:
     enabled: false
   auth:
-    jwt-secret: change-me-dev-secret-change-me-dev-secret
+    jwt-secret: ${JWT_SECRET:}
     jwt-expiration-minutes: 720  # 12 hours
     cookie-name: chat_token
     cookie-max-age-seconds: 43200  # 12 hours (matches JWT expiration)
