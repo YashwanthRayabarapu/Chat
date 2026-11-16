@@ -42,10 +42,10 @@ public class AuthController {
         userReq.setAvatarUrl(body.avatarUrl());
 
         LoginResponse resp = authService.register(userReq, body.password());
-        
+
         // Set httpOnly, secure cookie with token
         setAuthCookie(response, resp.getToken());
-        
+
         // Return response without token in body for security
         return ResponseEntity.ok(new LoginResponse(resp.getUser(), null));
     }
@@ -56,10 +56,10 @@ public class AuthController {
             HttpServletResponse response
     ) {
         LoginResponse resp = authService.login(req);
-        
+
         // Set httpOnly, secure cookie with token
         setAuthCookie(response, resp.getToken());
-        
+
         // Return response without token in body for security
         return ResponseEntity.ok(new LoginResponse(resp.getUser(), null));
     }
@@ -67,13 +67,13 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<AuthUserDto> getCurrentUser(HttpServletRequest request) {
         String token = getTokenFromCookie(request);
-        
+
         if (token == null) {
             return ResponseEntity.status(401).build();
         }
 
         AuthUserDto user = authService.validateToken(token);
-        
+
         if (user == null) {
             return ResponseEntity.status(401).build();
         }
@@ -91,7 +91,7 @@ public class AuthController {
         cookie.setPath("/");
         cookie.setMaxAge(0); // Delete cookie
         response.addCookie(cookie);
-        
+
         return ResponseEntity.ok().build();
     }
 
