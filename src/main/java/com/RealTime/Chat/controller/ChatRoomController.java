@@ -69,8 +69,13 @@ public class ChatRoomController {
             @PathVariable UUID chatRoomId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size,
+            @RequestParam(required = false) Long afterSeq,
             HttpServletRequest request) {
-        return messageService.history(chatRoomId, authContext.require(request).getId(), page, size);
+        UUID userId = authContext.require(request).getId();
+        if (afterSeq != null) {
+            return messageService.historyAfter(chatRoomId, userId, afterSeq, size);
+        }
+        return messageService.history(chatRoomId, userId, page, size);
     }
 
     @PostMapping("/{chatRoomId}/messages")
