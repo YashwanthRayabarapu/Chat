@@ -15,7 +15,7 @@ public class MessageBroadcastListener {
     private final SimpMessagingTemplate messagingTemplate;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void broadcast(MessageCreatedEvent event) {
+    public void broadcast(final MessageCreatedEvent event) {
         messagingTemplate.convertAndSend(
                 "/topic/chatroom." + event.roomId(),
                 event.message()

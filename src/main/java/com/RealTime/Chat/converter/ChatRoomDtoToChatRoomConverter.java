@@ -18,11 +18,11 @@ public class ChatRoomDtoToChatRoomConverter implements Converter<ChatRoomDTO, Ch
 
 
     @Override
-    public ChatRoom convert(MappingContext<ChatRoomDTO, ChatRoom> mappingContext) {
-        ChatRoomDTO src = mappingContext.getSource();
+    public ChatRoom convert(final MappingContext<ChatRoomDTO, ChatRoom> mappingContext) {
+        final ChatRoomDTO src = mappingContext.getSource();
         if (src == null) return null;
 
-        var entity = mappingContext.getDestination() != null ? mappingContext.getDestination()
+        final var entity = mappingContext.getDestination() != null ? mappingContext.getDestination()
                 : new ChatRoom();
         entity.setId(src.getId());
         entity.setName(src.getName());

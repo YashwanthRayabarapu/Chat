@@ -19,8 +19,8 @@ public class PresenceService {
     private final SimpMessagingTemplate messagingTemplate;
 
     @Transactional
-    public void setOnline(UUID userId, boolean online) {
-        User user = userRepository.findById(userId)
+    public void setOnline(final UUID userId, final boolean online) {
+        final User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         user.setOnline(online);
         user.setLastSeenAt(LocalDateTime.now());

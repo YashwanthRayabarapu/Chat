@@ -31,17 +31,17 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<LoginResponse> register(
-            @RequestBody RegisterRequestBody body,
-            HttpServletResponse response
+            @RequestBody final RegisterRequestBody body,
+            final HttpServletResponse response
     ) {
-        CreateUserRequest userReq = new CreateUserRequest();
+        final CreateUserRequest userReq = new CreateUserRequest();
         userReq.setPhoneNumber(body.phoneNumber());
         userReq.setUsername(body.username());
         userReq.setDisplayName(body.displayName());
         userReq.setEmail(body.email());
         userReq.setAvatarUrl(body.avatarUrl());
 
-        LoginResponse resp = authService.register(userReq, body.password());
+        final LoginResponse resp = authService.register(userReq, body.password());
 
         // Set httpOnly, secure cookie with token
         setAuthCookie(response, resp.getToken());
@@ -52,10 +52,10 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
-            @RequestBody LoginRequest req,
-            HttpServletResponse response
+            @RequestBody final LoginRequest req,
+            final HttpServletResponse response
     ) {
-        LoginResponse resp = authService.login(req);
+        final LoginResponse resp = authService.login(req);
 
         // Set httpOnly, secure cookie with token
         setAuthCookie(response, resp.getToken());
@@ -65,14 +65,14 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<AuthUserDto> getCurrentUser(HttpServletRequest request) {
-        String token = getTokenFromCookie(request);
+    public ResponseEntity<AuthUserDto> getCurrentUser(final HttpServletRequest request) {
+        final String token = getTokenFromCookie(request);
 
         if (token == null) {
             return ResponseEntity.status(401).build();
         }
 
-        AuthUserDto user = authService.validateToken(token);
+        final AuthUserDto user = authService.validateToken(token);
 
         if (user == null) {
             return ResponseEntity.status(401).build();
@@ -82,10 +82,10 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+    public ResponseEntity<Void> logout(final HttpServletRequest request, final HttpServletResponse response) {
         authService.markOffline(getTokenFromCookie(request));
         // Clear the auth cookie
-        Cookie cookie = new Cookie(cookieName, null);
+        final Cookie cookie = new Cookie(cookieName, null);
         cookie.setHttpOnly(true);
         cookie.setSecure(cookieSecure);
         cookie.setPath("/");
@@ -98,8 +98,8 @@ public class AuthController {
     /**
      * Set authentication cookie with httpOnly and secure flags
      */
-    private void setAuthCookie(HttpServletResponse response, String token) {
-        Cookie cookie = new Cookie(cookieName, token);
+    private void setAuthCookie(final HttpServletResponse response, final String token) {
+        final Cookie cookie = new Cookie(cookieName, token);
         cookie.setHttpOnly(true);
         cookie.setSecure(cookieSecure);
         cookie.setPath("/");
@@ -111,12 +111,12 @@ public class AuthController {
     /**
      * Extract JWT token from httpOnly cookie
      */
-    private String getTokenFromCookie(HttpServletRequest request) {
+    private String getTokenFromCookie(final HttpServletRequest request) {
         if (request.getCookies() == null) {
             return null;
         }
 
-        for (Cookie cookie : request.getCookies()) {
+        for (final Cookie cookie : request.getCookies()) {
             if (cookieName.equals(cookie.getName())) {
                 return cookie.getValue();
             }

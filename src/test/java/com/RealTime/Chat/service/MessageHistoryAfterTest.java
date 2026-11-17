@@ -28,23 +28,31 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class MessageHistoryAfterTest {
 
-    @Mock private MessageRepository messageRepository;
-    @Mock private ChatRoomRepository chatRoomRepository;
-    @Mock private ChatRoomUserRepository chatRoomUserRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private ObjectProvider<OutboxWriter> outboxWriter;
-    @Mock private RoomSequenceAllocator sequenceAllocator;
-    @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private MessageRepository messageRepository;
+    @Mock
+    private ChatRoomRepository chatRoomRepository;
+    @Mock
+    private ChatRoomUserRepository chatRoomUserRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private ObjectProvider<OutboxWriter> outboxWriter;
+    @Mock
+    private RoomSequenceAllocator sequenceAllocator;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
-    @InjectMocks private MessageService messageService;
+    @InjectMocks
+    private MessageService messageService;
 
     @Test
     void afterSeqReturnsOnlyNewerMessagesInSequenceOrder() {
-        UUID roomId = UUID.randomUUID();
-        UUID userId = UUID.randomUUID();
-        ChatRoom room = ChatRoom.builder().id(roomId).build();
-        User sender = User.builder().id(userId).username("alice").build();
-        Message message = Message.builder()
+        final UUID roomId = UUID.randomUUID();
+        final UUID userId = UUID.randomUUID();
+        final ChatRoom room = ChatRoom.builder().id(roomId).build();
+        final User sender = User.builder().id(userId).username("alice").build();
+        final Message message = Message.builder()
                 .uuid("uuid-42")
                 .chatRoom(room)
                 .sender(sender)
@@ -58,7 +66,7 @@ class MessageHistoryAfterTest {
         when(messageRepository.findAfterSequence(roomId, 41L, PageRequest.of(0, 50)))
                 .thenReturn(List.of(message));
 
-        var result = messageService.historyAfter(roomId, userId, 41L, 50);
+        final var result = messageService.historyAfter(roomId, userId, 41L, 50);
 
         assertEquals(1, result.size());
         assertEquals(42L, result.get(0).getSequenceNumber());

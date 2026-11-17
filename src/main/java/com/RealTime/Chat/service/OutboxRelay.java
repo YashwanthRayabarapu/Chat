@@ -61,27 +61,27 @@ public class OutboxRelay {
         }
 
         try {
-            List<PendingEvent> events = claimBatch();
+            final List<PendingEvent> events = claimBatch();
             if (events.isEmpty()) {
                 return;
             }
 
-            List<Long> published = new ArrayList<>();
-            List<Object[]> failed = new ArrayList<>();
-            List<CompletableFuture<?>> futures = new ArrayList<>(events.size());
+            final List<Long> published = new ArrayList<>();
+            final List<Object[]> failed = new ArrayList<>();
+            final List<CompletableFuture<?>> futures = new ArrayList<>(events.size());
 
-            for (PendingEvent event : events) {
-                ProducerRecord<String, String> record =
+            for (final PendingEvent event : events) {
+                final ProducerRecord<String, String> record =
                         new ProducerRecord<>(event.topic(), event.partitionKey(), event.payload());
                 futures.add(kafkaTemplate.send(record));
             }
 
             for (int i = 0; i < events.size(); i++) {
-                PendingEvent event = events.get(i);
+                final PendingEvent event = events.get(i);
                 try {
                     futures.get(i).get(publishTimeoutSeconds, TimeUnit.SECONDS);
                     published.add(event.id());
-                } catch (Exception ex) {
+                } catch (final Exception ex) {
                     log.warn("Failed to publish outbox event {}; will retry", event.id(), ex);
                     failed.add(new Object[]{String.valueOf(ex.getMessage()), event.id()});
                 }
@@ -89,37 +89,37 @@ public class OutboxRelay {
 
             if (!published.isEmpty()) {
                 jdbcTemplate.batchUpdate("""
-                                UPDATE outbox_events
-                                SET published_at = NOW(), last_error = NULL,
-                                    locked_at = NULL, locked_by = NULL
-                                WHERE id = ?
-                                """, new BatchPreparedStatementSetter() {
-                            @Override
-                            public void setValues(PreparedStatement ps, int i) throws SQLException {
-                                ps.setLong(1, published.get(i));
-                            }
+                        UPDATE outbox_events
+                        SET published_at = NOW(), last_error = NULL,
+                            locked_at = NULL, locked_by = NULL
+                        WHERE id = ?
+                        """, new BatchPreparedStatementSetter() {
+                    @Override
+                    public void setValues(final PreparedStatement ps, final int i) throws SQLException {
+                        ps.setLong(1, published.get(i));
+                    }
 
-                            @Override
-                            public int getBatchSize() {
-                                return published.size();
-                            }
-                        });
+                    @Override
+                    public int getBatchSize() {
+                        return published.size();
+                    }
+                });
             }
 
             if (!failed.isEmpty()) {
                 jdbcTemplate.batchUpdate("""
-                                UPDATE outbox_events
-                                SET last_error = ?, locked_at = NULL, locked_by = NULL
-                                WHERE id = ?
-                                """, failed);
+                        UPDATE outbox_events
+                        SET last_error = ?, locked_at = NULL, locked_by = NULL
+                        WHERE id = ?
+                        """, failed);
             }
 
             // Extend the lease to cover the work actually performed.
             jdbcTemplate.update("""
-                            UPDATE outbox_relay_lock
-                            SET locked_until = NOW() + (?::bigint * INTERVAL '1 second')
-                            WHERE id = 1 AND locked_by = ?
-                            """, leaderLockSeconds, nodeId);
+                    UPDATE outbox_relay_lock
+                    SET locked_until = NOW() + (?::bigint * INTERVAL '1 second')
+                    WHERE id = 1 AND locked_by = ?
+                    """, leaderLockSeconds, nodeId);
         } finally {
             releaseLeader();
         }
@@ -128,24 +128,24 @@ public class OutboxRelay {
     private boolean acquireLeader() {
         try {
             jdbcTemplate.queryForObject("""
-                            UPDATE outbox_relay_lock
-                            SET locked_by = ?, locked_until = NOW() + (?::bigint * INTERVAL '1 second')
-                            WHERE id = 1
-                              AND (locked_by IS NULL OR locked_until IS NULL OR locked_until < NOW())
-                            RETURNING id
-                            """, Integer.class, nodeId, leaderLockSeconds);
+                    UPDATE outbox_relay_lock
+                    SET locked_by = ?, locked_until = NOW() + (?::bigint * INTERVAL '1 second')
+                    WHERE id = 1
+                      AND (locked_by IS NULL OR locked_until IS NULL OR locked_until < NOW())
+                    RETURNING id
+                    """, Integer.class, nodeId, leaderLockSeconds);
             return true;
-        } catch (EmptyResultDataAccessException ex) {
+        } catch (final EmptyResultDataAccessException ex) {
             return false;
         }
     }
 
     private void releaseLeader() {
         jdbcTemplate.update("""
-                        UPDATE outbox_relay_lock
-                        SET locked_by = NULL, locked_until = NULL
-                        WHERE id = 1 AND locked_by = ?
-                        """, nodeId);
+                UPDATE outbox_relay_lock
+                SET locked_by = NULL, locked_until = NULL
+                WHERE id = 1 AND locked_by = ?
+                """, nodeId);
     }
 
     private List<PendingEvent> claimBatch() {

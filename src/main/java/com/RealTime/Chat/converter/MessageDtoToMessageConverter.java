@@ -18,11 +18,11 @@ public class MessageDtoToMessageConverter implements Converter<MessageDTO, Messa
     private final UserRepository userRepository;
 
     @Override
-    public Message convert(MappingContext<MessageDTO, Message> mappingContext) {
-        MessageDTO src = mappingContext.getSource();
+    public Message convert(final MappingContext<MessageDTO, Message> mappingContext) {
+        final MessageDTO src = mappingContext.getSource();
         if (src == null) return null;
 
-        var entity = mappingContext.getDestination() != null ? mappingContext.getDestination()
+        final var entity = mappingContext.getDestination() != null ? mappingContext.getDestination()
                 : new Message();
         entity.setId(src.getId());
         if (src.getChatRoomId() != null) {

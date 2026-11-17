@@ -25,8 +25,8 @@ public class LightweightChatRoomDto {
 
     private List<ChatParticipant> participants;
 
-    public LightweightChatRoomDto(UUID chatRoomId, String name, boolean isGroupChat, LocalDateTime createdAt,
-                                  UUID lastMessageId, String lastMessageContent, LocalDateTime lastMessageTime) {
+    public LightweightChatRoomDto(final UUID chatRoomId, final String name, final boolean isGroupChat, final LocalDateTime createdAt,
+                                  final UUID lastMessageId, final String lastMessageContent, final LocalDateTime lastMessageTime) {
         this.chatRoomId = chatRoomId;
         this.name = name;
         this.isGroupChat = isGroupChat;

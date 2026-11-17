@@ -27,9 +27,9 @@ public class ChatRoomController {
 
     @PostMapping("/create/privateChat")
     public ResponseEntity<LightweightChatRoomDto> createPrivateChatRoom(
-            @RequestParam UUID friendId,
-            HttpServletRequest request) {
-        UUID me = authContext.require(request).getId();
+            @RequestParam final UUID friendId,
+            final HttpServletRequest request) {
+        final UUID me = authContext.require(request).getId();
         if (me.equals(friendId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose someone else to chat with");
         }
@@ -38,26 +38,26 @@ public class ChatRoomController {
 
     @PostMapping("/create/group")
     public ResponseEntity<LightweightChatRoomDto> createGroup(
-            @RequestBody CreateGroupChatRequest req,
-            HttpServletRequest request
+            @RequestBody final CreateGroupChatRequest req,
+            final HttpServletRequest request
     ) {
-        UUID authenticatedUserId = authContext.require(request).getId();
+        final UUID authenticatedUserId = authContext.require(request).getId();
         return ResponseEntity.ok(chatRoomService.createGroupChat(req, authenticatedUserId));
     }
 
     @GetMapping("/{chatRoomId}")
     public LightweightChatRoomDto getChatRoom(
-            @PathVariable UUID chatRoomId,
-            HttpServletRequest request) {
-        UUID me = authContext.require(request).getId();
+            @PathVariable final UUID chatRoomId,
+            final HttpServletRequest request) {
+        final UUID me = authContext.require(request).getId();
         return chatRoomService.getChatRoomById(chatRoomId, me);
     }
 
     @GetMapping("/user/{currentUserId}")
     public List<LightweightChatRoomDto> getAllChatRooms(
-            @PathVariable UUID currentUserId,
-            HttpServletRequest request) {
-        UUID me = authContext.require(request).getId();
+            @PathVariable final UUID currentUserId,
+            final HttpServletRequest request) {
+        final UUID me = authContext.require(request).getId();
         if (!me.equals(currentUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot view another user's chats");
         }
@@ -66,12 +66,12 @@ public class ChatRoomController {
 
     @GetMapping("/{chatRoomId}/messages")
     public List<ChatMessageResponse> messages(
-            @PathVariable UUID chatRoomId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size,
-            @RequestParam(required = false) Long afterSeq,
-            HttpServletRequest request) {
-        UUID userId = authContext.require(request).getId();
+            @PathVariable final UUID chatRoomId,
+            @RequestParam(defaultValue = "0") final int page,
+            @RequestParam(defaultValue = "50") final int size,
+            @RequestParam(required = false) final Long afterSeq,
+            final HttpServletRequest request) {
+        final UUID userId = authContext.require(request).getId();
         if (afterSeq != null) {
             return messageService.historyAfter(chatRoomId, userId, afterSeq, size);
         }
@@ -80,14 +80,14 @@ public class ChatRoomController {
 
     @PostMapping("/{chatRoomId}/messages")
     public ChatMessageResponse send(
-            @PathVariable UUID chatRoomId,
-            @RequestBody SendMessageRequest body,
-            HttpServletRequest request) {
-        String content = body == null ? null : body.content();
-        String uuid = body == null || body.uuid() == null ? UUID.randomUUID().toString() : body.uuid();
+            @PathVariable final UUID chatRoomId,
+            @RequestBody final SendMessageRequest body,
+            final HttpServletRequest request) {
+        final String content = body == null ? null : body.content();
+        final String uuid = body == null || body.uuid() == null ? UUID.randomUUID().toString() : body.uuid();
         try {
             return messageService.sendText(chatRoomId, authContext.require(request).getId(), content, uuid);
-        } catch (MessageService.DuplicateMessageException ex) {
+        } catch (final MessageService.DuplicateMessageException ex) {
             // A concurrent request with the same uuid already committed the message.
             return messageService.findByUuidResponse(uuid);
         }

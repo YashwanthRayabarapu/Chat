@@ -13,11 +13,11 @@ public class MessageUserVisibilityToMessageUserVisibilityDtoConverter
         implements Converter<MessageUserVisibility, MessageUserVisibilityDTO> {
 
     @Override
-    public MessageUserVisibilityDTO convert(MappingContext<MessageUserVisibility, MessageUserVisibilityDTO> context) {
-        MessageUserVisibility src = context.getSource();
+    public MessageUserVisibilityDTO convert(final MappingContext<MessageUserVisibility, MessageUserVisibilityDTO> context) {
+        final MessageUserVisibility src = context.getSource();
         if (src == null) return null;
 
-        MessageUserVisibilityDTO dto = context.getDestination() != null ? context.getDestination()
+        final MessageUserVisibilityDTO dto = context.getDestination() != null ? context.getDestination()
                 : new MessageUserVisibilityDTO();
 
         dto.setId(src.getId());

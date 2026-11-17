@@ -19,7 +19,7 @@ public class ChatParticipant {
     private String avatarUrl;
     private boolean online;
 
-    public static ChatParticipant fromEntity(User user) {
+    public static ChatParticipant fromEntity(final User user) {
         String name = user.getDisplayName();
         if (name == null || name.isBlank()) {
             name = user.getUsername() != null ? user.getUsername() : "User";

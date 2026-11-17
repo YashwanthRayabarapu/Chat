@@ -17,11 +17,11 @@ public class ChatRoomUserDtoToChatRoomUserConverter implements Converter<ChatRoo
     private final ChatRoomRepository chatRoomRepository;
 
     @Override
-    public ChatRoomUser convert(MappingContext<ChatRoomUserDTO, ChatRoomUser> mappingContext) {
-        ChatRoomUserDTO src = mappingContext.getSource();
+    public ChatRoomUser convert(final MappingContext<ChatRoomUserDTO, ChatRoomUser> mappingContext) {
+        final ChatRoomUserDTO src = mappingContext.getSource();
         if (src == null) return null;
 
-        var entity = mappingContext.getDestination() != null ? mappingContext.getDestination()
+        final var entity = mappingContext.getDestination() != null ? mappingContext.getDestination()
                 : new ChatRoomUser();
         entity.setId(src.getId());
         if (src.getChatRoomId() != null) {

@@ -12,11 +12,11 @@ import org.springframework.stereotype.Component;
 public class MessageToMessageDtoConverter implements Converter<Message, MessageDTO> {
 
     @Override
-    public MessageDTO convert(MappingContext<Message, MessageDTO> context) {
-        Message src = context.getSource();
+    public MessageDTO convert(final MappingContext<Message, MessageDTO> context) {
+        final Message src = context.getSource();
         if (src == null) return null;
 
-        MessageDTO dto = context.getDestination() != null ? context.getDestination()
+        final MessageDTO dto = context.getDestination() != null ? context.getDestination()
                 : new MessageDTO();
 
         dto.setId(src.getId());

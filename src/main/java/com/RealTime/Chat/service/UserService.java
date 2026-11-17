@@ -23,15 +23,15 @@ public class UserService {
     private final FriendRepository friendRepository;
     private final ChatRoomService chatRoomService;
 
-    public User getUserById(UUID userId) {
+    public User getUserById(final UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
     @Transactional
-    public UserResponse addFriend(UUID currentUserId, String friendPhoneNumber) {
-        User currentUser = getUserById(currentUserId);
-        User friend = userRepository.findByPhoneNumber(friendPhoneNumber)
+    public UserResponse addFriend(final UUID currentUserId, final String friendPhoneNumber) {
+        final User currentUser = getUserById(currentUserId);
+        final User friend = userRepository.findByPhoneNumber(friendPhoneNumber)
                 .orElseThrow(() -> new RuntimeException("User with phone number not found"));
 
         if (currentUser.getId().equals(friend.getId()))
@@ -40,7 +40,7 @@ public class UserService {
         if (friendRepository.existsByUserAndFriend(currentUser, friend))
             throw new RuntimeException("User is already your friend");
 
-        Friend newFriend = Friend.builder()
+        final Friend newFriend = Friend.builder()
                 .user(currentUser)
                 .friend(friend)
                 .createdAt(LocalDateTime.now())
@@ -52,20 +52,20 @@ public class UserService {
         return mapToUserResponse(currentUser, friend);
     }
 
-    public List<UserResponse> getFriends(UUID currentUserId) {
-        User currentUser = getUserById(currentUserId);
-        List<Friend> friends = friendRepository.findByUser(currentUser);
+    public List<UserResponse> getFriends(final UUID currentUserId) {
+        final User currentUser = getUserById(currentUserId);
+        final List<Friend> friends = friendRepository.findByUser(currentUser);
 
         return friends.stream()
                 .map(f -> mapToUserResponse(currentUser, f.getFriend()))
                 .toList();
     }
 
-    public UserResponse getUser(UUID viewerId, UUID targetId) {
-        User viewer = getUserById(viewerId);
-        User target = getUserById(targetId);
+    public UserResponse getUser(final UUID viewerId, final UUID targetId) {
+        final User viewer = getUserById(viewerId);
+        final User target = getUserById(targetId);
 
-        boolean isContact = privacyService.isContact(viewer, target);
+        final boolean isContact = privacyService.isContact(viewer, target);
         if (!isContact) {
             throw new RuntimeException("User is not your friend");
         }
@@ -73,14 +73,14 @@ public class UserService {
         return mapToUserResponse(viewer, target);
     }
 
-    public List<UserResponse> listUsers(UUID viewerId) {
-        User viewer = getUserById(viewerId);
+    public List<UserResponse> listUsers(final UUID viewerId) {
+        final User viewer = getUserById(viewerId);
         return userRepository.findAll().stream()
                 .map(target -> mapToUserResponse(viewer, target))
                 .toList();
     }
 
-    private UserResponse toPublicUser(User user) {
+    private UserResponse toPublicUser(final User user) {
         String name = user.getDisplayName();
         if (name == null || name.isBlank()) {
             name = user.getUsername();
@@ -96,9 +96,9 @@ public class UserService {
                 .build();
     }
 
-    public UserResponse mapToUserResponse(User viewer, User target) {
-        boolean isContact = privacyService.isContact(viewer, target);
-        UserPrivacySettings p = target.getPrivacySettings();
+    public UserResponse mapToUserResponse(final User viewer, final User target) {
+        final boolean isContact = privacyService.isContact(viewer, target);
+        final UserPrivacySettings p = target.getPrivacySettings();
         if (p == null) {
             return toPublicUser(target);
         }

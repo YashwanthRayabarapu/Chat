@@ -12,11 +12,11 @@ import org.springframework.stereotype.Component;
 public class ChatRoomUserToChatRoomUserDtoConverter implements Converter<ChatRoomUser, ChatRoomUserDTO> {
 
     @Override
-    public ChatRoomUserDTO convert(MappingContext<ChatRoomUser, ChatRoomUserDTO> context) {
-        ChatRoomUser src = context.getSource();
+    public ChatRoomUserDTO convert(final MappingContext<ChatRoomUser, ChatRoomUserDTO> context) {
+        final ChatRoomUser src = context.getSource();
         if (src == null) return null;
 
-        ChatRoomUserDTO dto = context.getDestination() != null ? context.getDestination()
+        final ChatRoomUserDTO dto = context.getDestination() != null ? context.getDestination()
                 : new ChatRoomUserDTO();
 
         dto.setId(src.getId());

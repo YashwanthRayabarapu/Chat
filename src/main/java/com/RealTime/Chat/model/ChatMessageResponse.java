@@ -22,7 +22,7 @@ public class ChatMessageResponse {
     private long sequenceNumber;
     private String timestamp;
 
-    public static ChatMessageResponse from(Message msg) {
+    public static ChatMessageResponse from(final Message msg) {
         String senderName = "User";
         if (msg.getSender() != null) {
             if (msg.getSender().getDisplayName() != null && !msg.getSender().getDisplayName().isBlank()) {

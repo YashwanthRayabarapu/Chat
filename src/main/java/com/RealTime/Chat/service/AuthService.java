@@ -6,11 +6,11 @@ import com.RealTime.Chat.model.CreateUserRequest;
 import com.RealTime.Chat.model.LoginRequest;
 import com.RealTime.Chat.model.LoginResponse;
 import com.RealTime.Chat.repository.UserRepository;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import jakarta.transaction.Transactional;
 import jakarta.annotation.PostConstruct;
-import io.jsonwebtoken.JwtException;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -51,8 +51,8 @@ public class AuthService {
     }
 
     @Transactional
-    public LoginResponse register(CreateUserRequest req, String rawPassword) {
-        String email = normalizeEmail(req.getEmail());
+    public LoginResponse register(final CreateUserRequest req, final String rawPassword) {
+        final String email = normalizeEmail(req.getEmail());
         if (email == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is required");
         }
@@ -72,17 +72,17 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Profile picture is too large");
         }
 
-        String username = resolveUsername(req.getUsername(), email);
+        final String username = resolveUsername(req.getUsername(), email);
         if (userRepository.existsByUsername(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
         }
 
-        String phone = blankToNull(req.getPhoneNumber());
+        final String phone = blankToNull(req.getPhoneNumber());
         if (phone != null && userRepository.existsByPhoneNumber(phone)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone number already exists");
         }
 
-        User user = User.builder()
+        final User user = User.builder()
                 .email(email)
                 .phoneNumber(phone)
                 .username(username)
@@ -97,37 +97,37 @@ public class AuthService {
         userRepository.save(user);
         presenceService.setOnline(user.getId(), true);
 
-        AuthUserDto authUser = toAuthUser(user);
-        String token = generateToken(user.getId(), authUser.getUsername(), authUser.getRoles());
+        final AuthUserDto authUser = toAuthUser(user);
+        final String token = generateToken(user.getId(), authUser.getUsername(), authUser.getRoles());
         return new LoginResponse(authUser, token);
     }
 
-    public LoginResponse login(LoginRequest req) {
+    public LoginResponse login(final LoginRequest req) {
         if (req == null || req.getPassword() == null || req.getPassword().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
 
-        User user = findForLogin(req);
+        final User user = findForLogin(req);
         if (user.getPasswordHash() == null || !passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
 
         presenceService.setOnline(user.getId(), true);
-        AuthUserDto authUser = toAuthUser(user);
-        String token = generateToken(user.getId(), authUser.getUsername(), authUser.getRoles());
+        final AuthUserDto authUser = toAuthUser(user);
+        final String token = generateToken(user.getId(), authUser.getUsername(), authUser.getRoles());
         return new LoginResponse(authUser, token);
     }
 
-    public void markOffline(String token) {
-        AuthUserDto user = validateToken(token);
+    public void markOffline(final String token) {
+        final AuthUserDto user = validateToken(token);
         if (user != null) {
             presenceService.setOnline(user.getId(), false);
         }
     }
 
-    private User findForLogin(LoginRequest req) {
+    private User findForLogin(final LoginRequest req) {
         if (req.getEmail() != null && !req.getEmail().isBlank()) {
-            String email = normalizeEmail(req.getEmail());
+            final String email = normalizeEmail(req.getEmail());
             return userRepository.findByEmailIgnoreCase(email)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
         }
@@ -138,10 +138,10 @@ public class AuthService {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is required");
     }
 
-    private String resolveUsername(String requested, String email) {
+    private String resolveUsername(final String requested, final String email) {
         String base = requested == null ? "" : requested.trim();
         if (base.isBlank()) {
-            int at = email.indexOf('@');
+            final int at = email.indexOf('@');
             base = email.substring(0, at).replaceAll("[^a-zA-Z0-9]", "");
         }
         if (base.length() < 3) {
@@ -155,7 +155,7 @@ public class AuthService {
         return candidate;
     }
 
-    private AuthUserDto toAuthUser(User user) {
+    private AuthUserDto toAuthUser(final User user) {
         return AuthUserDto.builder()
                 .id(user.getId())
                 .username(user.getUsername())
@@ -167,17 +167,17 @@ public class AuthService {
                 .build();
     }
 
-    private String displayName(User user) {
+    private String displayName(final User user) {
         if (user.getDisplayName() != null && !user.getDisplayName().isBlank()) {
             return user.getDisplayName();
         }
         return user.getUsername();
     }
 
-    private String generateToken(UUID userId, String username, List<String> roles) {
-        Instant now = Instant.now();
-        Instant expiry = now.plus(jwtExpirationMinutes, ChronoUnit.MINUTES);
-        byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+    private String generateToken(final UUID userId, final String username, final List<String> roles) {
+        final Instant now = Instant.now();
+        final Instant expiry = now.plus(jwtExpirationMinutes, ChronoUnit.MINUTES);
+        final byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
 
         return Jwts.builder()
                 .subject(userId.toString())
@@ -189,40 +189,40 @@ public class AuthService {
                 .compact();
     }
 
-    private boolean passwordValidation(String rawPassword) {
+    private boolean passwordValidation(final String rawPassword) {
         return rawPassword != null && rawPassword.length() >= 12 && rawPassword.length() <= 72;
     }
 
-    private String normalizeEmail(String email) {
+    private String normalizeEmail(final String email) {
         if (email == null || email.isBlank() || !email.contains("@")) {
             return null;
         }
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private String blankToNull(String value) {
+    private String blankToNull(final String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
         return value.trim();
     }
 
-    public AuthUserDto validateToken(String token) {
+    public AuthUserDto validateToken(final String token) {
         try {
-            byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
-            var claims = Jwts.parser()
+            final byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+            final var claims = Jwts.parser()
                     .verifyWith(Keys.hmacShaKeyFor(keyBytes))
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
 
-            UUID userId = UUID.fromString(claims.getSubject());
-            User user = userRepository.findById(userId).orElse(null);
+            final UUID userId = UUID.fromString(claims.getSubject());
+            final User user = userRepository.findById(userId).orElse(null);
             if (user == null) {
                 return null;
             }
             return toAuthUser(user);
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (final JwtException | IllegalArgumentException e) {
             return null;
         }
     }
