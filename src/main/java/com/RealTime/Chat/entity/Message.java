@@ -62,7 +62,8 @@ public class Message {
     @OneToMany(mappedBy = "message", cascade = CascadeType.ALL)
     private List<MessageUserVisibility> userVisibility;
 
-    private Long sequenceNumber;
+    @Column(name = "sequence_number", nullable = false)
+    private long sequenceNumber;
 
     private boolean systemMessage; // added for message like "Added user, removed User"
 }

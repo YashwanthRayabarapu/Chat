@@ -43,13 +43,12 @@ spring:
       buffer-memory: 33554432
     # Consumer config
     consumer:
-      group-id: chat-server
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      auto-offset-reset: earliest
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # New nodes start at the head of the log; their WebSocket clients catch up
+      # from PostgreSQL via GET /ChatRoom/{roomId}/messages?afterSeq=...
+      auto-offset-reset: latest
       enable-auto-commit: false
-      properties:
-        spring.json.trusted.packages: "*"
 
     listener:
       missing-topics-fatal: false
@@ -76,16 +75,26 @@ app:
       - application/pdf
   images:
     path: disk-C #dummy path
+  messaging:
+    # local: AFTER_COMMIT event -> local SimpleBroker
+    # kafka: DB + outbox -> Kafka -> one consumer group per node -> local SimpleBroker
+    mode: local
   kafka:
-    enabled: false
+    consumer-group: chat-node-${HOSTNAME:local}
+    consumer-concurrency: 4
+    topic:
+      partitions: 50
+      replication-factor: 3
+  outbox:
+    # Enable on exactly one node to keep per-room publish order deterministic.
+    relay-enabled: false
+    poll-interval-ms: 200
+    batch-size: 100
+    max-attempts: 5
+    publish-timeout-seconds: 5
   auth:
     jwt-secret: ${JWT_SECRET:}
     jwt-expiration-minutes: 720  # 12 hours
     cookie-name: chat_token
     cookie-max-age-seconds: 43200  # 12 hours (matches JWT expiration)
     cookie-secure: false  # Set to true in production with HTTPS
-
-
-chat-room:
-  num-partitions: 50
-  replication-factor: 3
