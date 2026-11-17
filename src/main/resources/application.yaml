@@ -86,12 +86,18 @@ app:
       partitions: 50
       replication-factor: 3
   outbox:
-    # Enable on exactly one node to keep per-room publish order deterministic.
+    # Multiple nodes may enable the relay: a DB-backed leader lock elects one
+    # active publisher, preserving per-room Kafka order.
     relay-enabled: false
     poll-interval-ms: 200
     batch-size: 100
     max-attempts: 5
     publish-timeout-seconds: 5
+    claim-timeout-seconds: 60
+    leader-lock-seconds: 300
+    node-id: ${HOSTNAME:local}
+    retention-days: 7
+    cleanup-cron: "0 0 3 * * *"
   auth:
     jwt-secret: ${JWT_SECRET:}
     jwt-expiration-minutes: 720  # 12 hours

@@ -84,9 +84,15 @@ public class ChatRoomController {
             @RequestBody SendMessageRequest body,
             HttpServletRequest request) {
         String content = body == null ? null : body.content();
-        return messageService.sendText(chatRoomId, authContext.require(request).getId(), content);
+        String uuid = body == null || body.uuid() == null ? UUID.randomUUID().toString() : body.uuid();
+        try {
+            return messageService.sendText(chatRoomId, authContext.require(request).getId(), content, uuid);
+        } catch (MessageService.DuplicateMessageException ex) {
+            // A concurrent request with the same uuid already committed the message.
+            return messageService.findByUuidResponse(uuid);
+        }
     }
 
-    public record SendMessageRequest(String content) {
+    public record SendMessageRequest(String content, String uuid) {
     }
 }

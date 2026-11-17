@@ -66,8 +66,20 @@ public class MessageService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public ChatMessageResponse findByUuidResponse(String uuid) {
+        return messageRepository.findByUuid(uuid)
+                .map(ChatMessageResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
+    }
+
     @Transactional
     public ChatMessageResponse sendText(UUID roomId, UUID senderId, String content) {
+        return sendText(roomId, senderId, content, UUID.randomUUID().toString());
+    }
+
+    @Transactional
+    public ChatMessageResponse sendText(UUID roomId, UUID senderId, String content, String uuid) {
         if (content == null || content.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be empty");
         }
@@ -75,7 +87,7 @@ public class MessageService {
                 .chatRoomId(roomId)
                 .content(content.trim())
                 .type(MessageType.TEXT.getValue())
-                .uuid(UUID.randomUUID().toString())
+                .uuid(uuid == null ? UUID.randomUUID().toString() : uuid)
                 .build();
         return ChatMessageResponse.from(storeIncomingMessage(message, senderId));
     }

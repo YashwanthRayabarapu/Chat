@@ -58,4 +58,10 @@ public class OutboxEvent {
 
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
+
+    @Column(name = "locked_at")
+    private OffsetDateTime lockedAt;
+
+    @Column(name = "locked_by")
+    private String lockedBy;
 }
