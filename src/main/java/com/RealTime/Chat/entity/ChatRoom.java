@@ -30,6 +30,9 @@ public class ChatRoom {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @Column(name = "last_sequence", nullable = false)
+    private long lastSequence;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
