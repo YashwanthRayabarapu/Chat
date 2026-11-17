@@ -12,25 +12,33 @@ import com.RealTime.Chat.repository.ChatRoomUserRepository;
 import com.RealTime.Chat.repository.MessageRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.data.domain.PageRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class MessageService {
+
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final MessageRepository messageRepository;
     private final ChatRoomRepository chatRoomRepository;
     private final ChatRoomUserRepository chatRoomUserRepository;
     private final UserRepository userRepository;
+    private final ObjectProvider<OutboxWriter> outboxWriter;
+    private final RoomSequenceAllocator sequenceAllocator;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -40,8 +48,20 @@ public class MessageService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be non-negative and size must be positive");
         }
 
-        int boundedSize = Math.min(size, 100);
-        return messageRepository.findHistory(roomId, PageRequest.of(page, boundedSize)).stream()
+        return messageRepository.findHistory(roomId, PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE))).stream()
+                .map(ChatMessageResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public List<ChatMessageResponse> historyAfter(UUID roomId, UUID userId, long afterSeq, int limit) {
+        requireMember(roomId, userId);
+        if (afterSeq < 0 || limit < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "afterSeq must be non-negative and limit must be positive");
+        }
+
+        return messageRepository
+                .findAfterSequence(roomId, afterSeq, PageRequest.of(0, Math.min(limit, MAX_PAGE_SIZE))).stream()
                 .map(ChatMessageResponse::from)
                 .toList();
     }
@@ -51,29 +71,13 @@ public class MessageService {
         if (content == null || content.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be empty");
         }
-        requireMember(roomId, senderId);
-
-        ChatRoom room = chatRoomRepository.findById(roomId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
-        User sender = userRepository.findById(senderId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-
-        Message msg = new Message();
-        msg.setUuid(UUID.randomUUID().toString());
-        msg.setContent(content.trim());
-        msg.setType(MessageType.TEXT);
-        msg.setTimestamp(LocalDateTime.now());
-        msg.setChatRoom(room);
-        msg.setSender(sender);
-        msg.setSequenceNumber(messageRepository.countByChatRoom_Id(roomId) + 1);
-        Message saved = messageRepository.save(msg);
-
-        room.setLastMessage(saved);
-        chatRoomRepository.save(room);
-
-        ChatMessageResponse response = ChatMessageResponse.from(saved);
-        eventPublisher.publishEvent(new MessageCreatedEvent(roomId, response));
-        return response;
+        ChatMessage message = ChatMessage.builder()
+                .chatRoomId(roomId)
+                .content(content.trim())
+                .type(MessageType.TEXT.getValue())
+                .uuid(UUID.randomUUID().toString())
+                .build();
+        return ChatMessageResponse.from(storeIncomingMessage(message, senderId));
     }
 
     @Transactional
@@ -84,56 +88,77 @@ public class MessageService {
                     "Message is missing a sender or conversation"
             );
         }
-        return sendStored(
+
+        String uuid = dto.getUuid() == null ? UUID.randomUUID().toString() : dto.getUuid();
+        Message message = sendStored(
                 dto.getChatRoomId(),
                 authenticatedSenderId,
                 dto.getContent(),
                 dto.getType(),
-                dto.getUuid(),
-                System.currentTimeMillis()
+                uuid
         );
+        return message;
     }
 
-    @Transactional
-    public Message storeIncomingMessage(ChatMessage dto, long kafkaOffSet) {
-        if (dto.getChatRoomId() == null || dto.getSenderId() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message is missing a sender or conversation");
-        }
-        return sendStored(
-                dto.getChatRoomId(),
-                dto.getSenderId(),
-                dto.getContent(),
-                dto.getType(),
-                dto.getUuid(),
-                kafkaOffSet
-        );
-    }
-
-    private Message sendStored(UUID roomId, UUID senderId, String content, String type, String uuid, long sequence) {
+    private Message sendStored(UUID roomId, UUID senderId, String content, String type, String uuid) {
         requireMember(roomId, senderId);
+
+        // Serialise retries with the same uuid before touching the counter, so a
+        // duplicate request returns the original message without burning a number.
+        sequenceAllocator.lockRequest(uuid);
+        Optional<Message> existing = messageRepository.findByUuid(uuid);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
         ChatRoom room = chatRoomRepository.findById(roomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
         User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        Message msg = new Message();
-        msg.setUuid(uuid == null ? UUID.randomUUID().toString() : uuid);
-        msg.setContent(content);
-        msg.setType(MessageType.of(type));
-        msg.setTimestamp(LocalDateTime.now());
-        msg.setChatRoom(room);
-        msg.setSender(sender);
-        msg.setSequenceNumber(sequence);
-        Message saved = messageRepository.save(msg);
+        long sequence = sequenceAllocator.next(roomId);
+        LocalDateTime createdAt = LocalDateTime.now();
+        UUID id = UUID.randomUUID();
+        MessageType messageType = MessageType.of(type);
+
+        int inserted = messageRepository.insertIfAbsent(
+                id, uuid, roomId, senderId, content, messageType.getValue(), createdAt, sequence);
+
+        if (inserted == 0) {
+            // Another transaction won the uuid race. Roll back this transaction's
+            // counter increment by signalling failure to the caller's proxy.
+            throw new DuplicateMessageException(uuid);
+        }
+
+        Message saved = messageRepository.findById(id)
+                .orElseThrow(() -> new IllegalStateException("Inserted message could not be reloaded: " + id));
         room.setLastMessage(saved);
+        room.setLastSequence(sequence);
         chatRoomRepository.save(room);
-        eventPublisher.publishEvent(new MessageCreatedEvent(roomId, ChatMessageResponse.from(saved)));
+
+        ChatMessageResponse response = ChatMessageResponse.from(saved);
+        outboxWriter.ifAvailable(writer -> writer.write(id, roomId, response));
+
+        // Active only in local mode; in kafka mode the broadcast comes from the
+        // outbox relay via Kafka.
+        eventPublisher.publishEvent(new MessageCreatedEvent(roomId, response));
         return saved;
     }
 
     private void requireMember(UUID roomId, UUID userId) {
         if (!chatRoomUserRepository.existsByUser_IdAndChatRoom_Id(userId, roomId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not part of this conversation");
+        }
+    }
+
+    /**
+     * Internal signal used when a concurrent request inserts the same uuid first.
+     * It is deliberately not caught in this bean so the outer transaction rolls
+     * back and releases its sequence increment.
+     */
+    public static class DuplicateMessageException extends RuntimeException {
+        public DuplicateMessageException(String uuid) {
+            super("Message was already inserted concurrently: " + uuid);
         }
     }
 }
