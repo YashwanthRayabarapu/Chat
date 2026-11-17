@@ -1,5 +1,6 @@
 package com.RealTime.Chat.config;
 
+import jakarta.servlet.http.Cookie;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.ServerHttpRequest;
@@ -8,8 +9,6 @@ import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
-
-import jakarta.servlet.http.Cookie;
 
 import java.util.Map;
 
@@ -27,16 +26,16 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
     @Override
     public boolean beforeHandshake(
-            ServerHttpRequest request,
-            ServerHttpResponse response,
-            WebSocketHandler wsHandler,
-            Map<String, Object> attributes) {
+            final ServerHttpRequest request,
+            final ServerHttpResponse response,
+            final WebSocketHandler wsHandler,
+            final Map<String, Object> attributes) {
 
         String token = bearerToken(request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
-        if (token == null && request instanceof ServletServerHttpRequest servletRequest) {
-            Cookie[] cookies = servletRequest.getServletRequest().getCookies();
+        if (token == null && request instanceof final ServletServerHttpRequest servletRequest) {
+            final Cookie[] cookies = servletRequest.getServletRequest().getCookies();
             if (cookies != null) {
-                for (Cookie cookie : cookies) {
+                for (final Cookie cookie : cookies) {
                     if (cookieName.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
                         token = cookie.getValue();
                         break;
@@ -55,18 +54,18 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
     @Override
     public void afterHandshake(
-            ServerHttpRequest request,
-            ServerHttpResponse response,
-            WebSocketHandler wsHandler,
-            Exception exception) {
+            final ServerHttpRequest request,
+            final ServerHttpResponse response,
+            final WebSocketHandler wsHandler,
+            final Exception exception) {
         // No post-handshake work required.
     }
 
-    private String bearerToken(String authorization) {
+    private String bearerToken(final String authorization) {
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             return null;
         }
-        String token = authorization.substring(7).trim();
+        final String token = authorization.substring(7).trim();
         return token.isEmpty() ? null : token;
     }
 }

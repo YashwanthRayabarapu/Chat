@@ -19,24 +19,24 @@ public class AuthContext {
     @Value("${app.auth.cookie-name:chat_token}")
     private String cookieName;
 
-    public AuthUserDto require(HttpServletRequest request) {
-        String token = tokenFrom(request);
-        AuthUserDto user = token == null ? null : authService.validateToken(token);
+    public AuthUserDto require(final HttpServletRequest request) {
+        final String token = tokenFrom(request);
+        final AuthUserDto user = token == null ? null : authService.validateToken(token);
         if (user == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in again.");
         }
         return user;
     }
 
-    public String tokenFrom(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
+    public String tokenFrom(final HttpServletRequest request) {
+        final String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             return header.substring(7);
         }
         if (request.getCookies() == null) {
             return null;
         }
-        for (Cookie cookie : request.getCookies()) {
+        for (final Cookie cookie : request.getCookies()) {
             if (cookieName.equals(cookie.getName())) {
                 return cookie.getValue();
             }

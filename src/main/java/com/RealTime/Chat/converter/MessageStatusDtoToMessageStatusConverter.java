@@ -17,11 +17,11 @@ public class MessageStatusDtoToMessageStatusConverter implements Converter<Messa
     private final MessageRepository messageRepository;
 
     @Override
-    public MessageStatus convert(MappingContext<MessageStatusDTO, MessageStatus> context) {
-        MessageStatusDTO src = context.getSource();
+    public MessageStatus convert(final MappingContext<MessageStatusDTO, MessageStatus> context) {
+        final MessageStatusDTO src = context.getSource();
         if (src == null) return null;
 
-        var entity = context.getDestination() != null ? context.getDestination()
+        final var entity = context.getDestination() != null ? context.getDestination()
                 : new MessageStatus();
         entity.setId(src.getId());
         if (src.getMessageId() != null) {

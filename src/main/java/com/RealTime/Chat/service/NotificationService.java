@@ -15,13 +15,13 @@ public class NotificationService {
 
     private final ConcurrentHashMap<UUID, Set<SseEmitter>> emittersByUser = new ConcurrentHashMap<>();
 
-    public SseEmitter registerClient(UUID userId) {
-        SseEmitter emitter = new SseEmitter(300_000L);
-        Set<SseEmitter> userEmitters =
+    public SseEmitter registerClient(final UUID userId) {
+        final SseEmitter emitter = new SseEmitter(300_000L);
+        final Set<SseEmitter> userEmitters =
                 emittersByUser.computeIfAbsent(userId, ignored -> ConcurrentHashMap.newKeySet());
         userEmitters.add(emitter);
 
-        Runnable cleanup = () -> removeEmitter(userId, emitter);
+        final Runnable cleanup = () -> removeEmitter(userId, emitter);
         emitter.onCompletion(cleanup);
         emitter.onTimeout(cleanup);
         emitter.onError(error -> cleanup.run());
@@ -30,8 +30,8 @@ public class NotificationService {
         return emitter;
     }
 
-    public void notifyUser(UUID userId, String message) {
-        Set<SseEmitter> userEmitters = emittersByUser.get(userId);
+    public void notifyUser(final UUID userId, final String message) {
+        final Set<SseEmitter> userEmitters = emittersByUser.get(userId);
         if (userEmitters == null) {
             return;
         }
@@ -39,14 +39,14 @@ public class NotificationService {
         userEmitters.forEach(emitter -> {
             try {
                 emitter.send(SseEmitter.event().name("notification").data(message));
-            } catch (IOException ex) {
+            } catch (final IOException ex) {
                 removeEmitter(userId, emitter);
             }
         });
     }
 
-    private void removeEmitter(UUID userId, SseEmitter emitter) {
-        Set<SseEmitter> userEmitters = emittersByUser.get(userId);
+    private void removeEmitter(final UUID userId, final SseEmitter emitter) {
+        final Set<SseEmitter> userEmitters = emittersByUser.get(userId);
         if (userEmitters == null) {
             return;
         }

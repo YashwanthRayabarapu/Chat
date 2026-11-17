@@ -4,14 +4,13 @@ import com.RealTime.Chat.dto.ChatMessage;
 import com.RealTime.Chat.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 import java.util.UUID;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 @RequiredArgsConstructor
@@ -21,7 +20,7 @@ public class ChatController {
     private final MessageService messageService;
 
     @MessageMapping("/chat.send")
-    public void receiveMessage(ChatMessage message, Principal principal) {
+    public void receiveMessage(final ChatMessage message, final Principal principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
         }
@@ -29,7 +28,7 @@ public class ChatController {
         final UUID authenticatedSenderId;
         try {
             authenticatedSenderId = UUID.fromString(principal.getName());
-        } catch (IllegalArgumentException ex) {
+        } catch (final IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticated user");
         }
 
@@ -44,7 +43,7 @@ public class ChatController {
         // the authenticated STOMP Principal established during CONNECT.
         try {
             messageService.storeIncomingMessage(message, authenticatedSenderId);
-        } catch (MessageService.DuplicateMessageException ex) {
+        } catch (final MessageService.DuplicateMessageException ex) {
             // The original message already committed and was broadcast by the
             // winning request; return its saved form instead of an ERROR frame.
             log.info("Duplicate STOMP message {} ignored", message.getUuid());

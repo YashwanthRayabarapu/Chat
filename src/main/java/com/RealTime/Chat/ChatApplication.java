@@ -9,8 +9,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class ChatApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(ChatApplication.class, args);
-	}
+    public static void main(final String[] args) {
+        SpringApplication.run(ChatApplication.class, args);
+    }
 
 }

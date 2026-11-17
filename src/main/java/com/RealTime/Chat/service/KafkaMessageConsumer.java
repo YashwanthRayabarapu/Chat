@@ -29,8 +29,8 @@ public class KafkaMessageConsumer {
             groupId = "${app.kafka.consumer-group:chat-node-${HOSTNAME:local}}",
             containerFactory = "kafkaListenerContainerFactory"
     )
-    public void broadcast(ConsumerRecord<String, String> record) throws Exception {
-        ChatMessageResponse message = objectMapper.readValue(record.value(), ChatMessageResponse.class);
+    public void broadcast(final ConsumerRecord<String, String> record) throws Exception {
+        final ChatMessageResponse message = objectMapper.readValue(record.value(), ChatMessageResponse.class);
         if (message.getChatRoomId() == null) {
             log.warn("Ignoring broadcast event with no room id at offset {}", record.offset());
             return;

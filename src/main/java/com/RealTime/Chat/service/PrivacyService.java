@@ -13,11 +13,11 @@ public class PrivacyService {
 
     private final FriendRepository friendRepository;
 
-    public boolean isContact(User viewer, User target) {
-        return viewer.getId().equals(target.getId()) ? true : friendRepository.existsByUserAndFriend(viewer, target);
+    public boolean isContact(final User viewer, final User target) {
+        return viewer.getId().equals(target.getId()) || friendRepository.existsByUserAndFriend(viewer, target);
     }
 
-    public boolean canShow(String rule, boolean isContact) {
+    public boolean canShow(final String rule, final boolean isContact) {
         if (rule == null) return true;
         return switch (rule) {
             case "everyone" -> true;

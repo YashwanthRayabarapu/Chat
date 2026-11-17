@@ -7,9 +7,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageDeliveryException;
-import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -37,8 +37,8 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
     private final ChatRoomUserRepository chatRoomUserRepository;
 
     @Override
-    public Message<?> preSend(Message<?> message, MessageChannel channel) {
-        StompHeaderAccessor accessor =
+    public Message<?> preSend(final Message<?> message, final MessageChannel channel) {
+        final StompHeaderAccessor accessor =
                 MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
         if (accessor == null || accessor.getCommand() == null) {
             return message;
@@ -49,7 +49,7 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
             return message;
         }
 
-        Principal principal = accessor.getUser();
+        final Principal principal = accessor.getUser();
         if (principal == null) {
             throw new MessageDeliveryException(message, "Unauthenticated STOMP session");
         }
@@ -65,13 +65,13 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
         return message;
     }
 
-    private void authenticateConnect(Message<?> message, StompHeaderAccessor accessor) {
-        Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
+    private void authenticateConnect(final Message<?> message, final StompHeaderAccessor accessor) {
+        final Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
         String token = null;
 
         if (sessionAttributes != null) {
-            Object sessionToken = sessionAttributes.get(JwtHandshakeInterceptor.AUTH_TOKEN_ATTRIBUTE);
-            if (sessionToken instanceof String value) {
+            final Object sessionToken = sessionAttributes.get(JwtHandshakeInterceptor.AUTH_TOKEN_ATTRIBUTE);
+            if (sessionToken instanceof final String value) {
                 token = value;
             }
         }
@@ -80,12 +80,12 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
             token = bearerToken(accessor.getFirstNativeHeader("Authorization"));
         }
 
-        AuthUserDto user = token == null ? null : authService.validateToken(token);
+        final AuthUserDto user = token == null ? null : authService.validateToken(token);
         if (user == null || user.getId() == null) {
             throw new MessageDeliveryException(message, "A valid JWT is required to connect");
         }
 
-        String userId = user.getId().toString();
+        final String userId = user.getId().toString();
         if (sessionAttributes != null) {
             sessionAttributes.remove(JwtHandshakeInterceptor.AUTH_TOKEN_ATTRIBUTE);
             sessionAttributes.put(AUTHENTICATED_USER_ID_ATTRIBUTE, userId);
@@ -99,11 +99,11 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
     }
 
     private void authorizeSubscription(
-            Message<?> message,
-            StompHeaderAccessor accessor,
-            Principal principal) {
+            final Message<?> message,
+            final StompHeaderAccessor accessor,
+            final Principal principal) {
 
-        String destination = accessor.getDestination();
+        final String destination = accessor.getDestination();
         if (destination == null) {
             throw new MessageDeliveryException(message, "A subscription destination is required");
         }
@@ -113,18 +113,18 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
             return;
         }
 
-        Matcher matcher = ROOM_TOPIC.matcher(destination);
+        final Matcher matcher = ROOM_TOPIC.matcher(destination);
         if (!matcher.matches()) {
             // In particular, do not permit global /topic/presence subscriptions.
             throw new MessageDeliveryException(message, "Subscription destination is not allowed");
         }
 
-        UUID roomId;
-        UUID userId;
+        final UUID roomId;
+        final UUID userId;
         try {
             roomId = UUID.fromString(matcher.group(1));
             userId = UUID.fromString(principal.getName());
-        } catch (IllegalArgumentException ex) {
+        } catch (final IllegalArgumentException ex) {
             throw new MessageDeliveryException(message, "Invalid room or authenticated user identifier");
         }
 
@@ -133,11 +133,11 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
         }
     }
 
-    private String bearerToken(String authorization) {
+    private String bearerToken(final String authorization) {
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             return null;
         }
-        String token = authorization.substring(7).trim();
+        final String token = authorization.substring(7).trim();
         return token.isEmpty() ? null : token;
     }
 }

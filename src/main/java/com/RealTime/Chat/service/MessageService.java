@@ -42,7 +42,7 @@ public class MessageService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public List<ChatMessageResponse> history(UUID roomId, UUID userId, int page, int size) {
+    public List<ChatMessageResponse> history(final UUID roomId, final UUID userId, final int page, final int size) {
         requireMember(roomId, userId);
         if (page < 0 || size < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be non-negative and size must be positive");
@@ -54,7 +54,7 @@ public class MessageService {
     }
 
     @Transactional
-    public List<ChatMessageResponse> historyAfter(UUID roomId, UUID userId, long afterSeq, int limit) {
+    public List<ChatMessageResponse> historyAfter(final UUID roomId, final UUID userId, final long afterSeq, final int limit) {
         requireMember(roomId, userId);
         if (afterSeq < 0 || limit < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "afterSeq must be non-negative and limit must be positive");
@@ -67,23 +67,23 @@ public class MessageService {
     }
 
     @Transactional(readOnly = true)
-    public ChatMessageResponse findByUuidResponse(String uuid) {
+    public ChatMessageResponse findByUuidResponse(final String uuid) {
         return messageRepository.findByUuid(uuid)
                 .map(ChatMessageResponse::from)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
     }
 
     @Transactional
-    public ChatMessageResponse sendText(UUID roomId, UUID senderId, String content) {
+    public ChatMessageResponse sendText(final UUID roomId, final UUID senderId, final String content) {
         return sendText(roomId, senderId, content, UUID.randomUUID().toString());
     }
 
     @Transactional
-    public ChatMessageResponse sendText(UUID roomId, UUID senderId, String content, String uuid) {
+    public ChatMessageResponse sendText(final UUID roomId, final UUID senderId, final String content, final String uuid) {
         if (content == null || content.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be empty");
         }
-        ChatMessage message = ChatMessage.builder()
+        final ChatMessage message = ChatMessage.builder()
                 .chatRoomId(roomId)
                 .content(content.trim())
                 .type(MessageType.TEXT.getValue())
@@ -93,7 +93,7 @@ public class MessageService {
     }
 
     @Transactional
-    public Message storeIncomingMessage(ChatMessage dto, UUID authenticatedSenderId) {
+    public Message storeIncomingMessage(final ChatMessage dto, final UUID authenticatedSenderId) {
         if (dto == null || dto.getChatRoomId() == null || authenticatedSenderId == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -101,8 +101,8 @@ public class MessageService {
             );
         }
 
-        String uuid = dto.getUuid() == null ? UUID.randomUUID().toString() : dto.getUuid();
-        Message message = sendStored(
+        final String uuid = dto.getUuid() == null ? UUID.randomUUID().toString() : dto.getUuid();
+        final Message message = sendStored(
                 dto.getChatRoomId(),
                 authenticatedSenderId,
                 dto.getContent(),
@@ -112,28 +112,28 @@ public class MessageService {
         return message;
     }
 
-    private Message sendStored(UUID roomId, UUID senderId, String content, String type, String uuid) {
+    private Message sendStored(final UUID roomId, final UUID senderId, final String content, final String type, final String uuid) {
         requireMember(roomId, senderId);
 
         // Serialise retries with the same uuid before touching the counter, so a
         // duplicate request returns the original message without burning a number.
         sequenceAllocator.lockRequest(uuid);
-        Optional<Message> existing = messageRepository.findByUuid(uuid);
+        final Optional<Message> existing = messageRepository.findByUuid(uuid);
         if (existing.isPresent()) {
             return existing.get();
         }
 
-        ChatRoom room = chatRoomRepository.findById(roomId)
+        final ChatRoom room = chatRoomRepository.findById(roomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
-        User sender = userRepository.findById(senderId)
+        final User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        long sequence = sequenceAllocator.next(roomId);
-        LocalDateTime createdAt = LocalDateTime.now();
-        UUID id = UUID.randomUUID();
-        MessageType messageType = MessageType.of(type);
+        final long sequence = sequenceAllocator.next(roomId);
+        final LocalDateTime createdAt = LocalDateTime.now();
+        final UUID id = UUID.randomUUID();
+        final MessageType messageType = MessageType.of(type);
 
-        int inserted = messageRepository.insertIfAbsent(
+        final int inserted = messageRepository.insertIfAbsent(
                 id, uuid, roomId, senderId, content, messageType.getValue(), createdAt, sequence);
 
         if (inserted == 0) {
@@ -142,13 +142,13 @@ public class MessageService {
             throw new DuplicateMessageException(uuid);
         }
 
-        Message saved = messageRepository.findById(id)
+        final Message saved = messageRepository.findById(id)
                 .orElseThrow(() -> new IllegalStateException("Inserted message could not be reloaded: " + id));
         room.setLastMessage(saved);
         room.setLastSequence(sequence);
         chatRoomRepository.save(room);
 
-        ChatMessageResponse response = ChatMessageResponse.from(saved);
+        final ChatMessageResponse response = ChatMessageResponse.from(saved);
         outboxWriter.ifAvailable(writer -> writer.write(id, roomId, response));
 
         // Active only in local mode; in kafka mode the broadcast comes from the
@@ -157,7 +157,7 @@ public class MessageService {
         return saved;
     }
 
-    private void requireMember(UUID roomId, UUID userId) {
+    private void requireMember(final UUID roomId, final UUID userId) {
         if (!chatRoomUserRepository.existsByUser_IdAndChatRoom_Id(userId, roomId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not part of this conversation");
         }
@@ -169,7 +169,7 @@ public class MessageService {
      * back and releases its sequence increment.
      */
     public static class DuplicateMessageException extends RuntimeException {
-        public DuplicateMessageException(String uuid) {
+        public DuplicateMessageException(final String uuid) {
             super("Message was already inserted concurrently: " + uuid);
         }
     }

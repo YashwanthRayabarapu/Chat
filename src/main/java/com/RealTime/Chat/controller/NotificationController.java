@@ -1,7 +1,7 @@
 package com.RealTime.Chat.controller;
 
-import com.RealTime.Chat.service.NotificationService;
 import com.RealTime.Chat.config.AuthContext;
+import com.RealTime.Chat.service.NotificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +18,7 @@ public class NotificationController {
     private final AuthContext authContext;
 
     @GetMapping("/subscribe")
-    public SseEmitter subscribe(HttpServletRequest request) {
+    public SseEmitter subscribe(final HttpServletRequest request) {
         return notificationService.registerClient(authContext.require(request).getId());
     }
 }

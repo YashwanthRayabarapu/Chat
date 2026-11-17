@@ -25,52 +25,52 @@ public class UserController {
     private final AuthContext authContext;
 
     @GetMapping
-    public List<UserResponse> listUsers(HttpServletRequest request) {
-        UUID viewerId = authContext.require(request).getId();
+    public List<UserResponse> listUsers(final HttpServletRequest request) {
+        final UUID viewerId = authContext.require(request).getId();
         return userService.listUsers(viewerId);
     }
 
     @PostMapping("/presence")
     public ResponseEntity<Void> presence(
-            @RequestBody PresenceRequest body,
-            HttpServletRequest request) {
-        boolean online = body == null || body.online() == null || body.online();
+            @RequestBody final PresenceRequest body,
+            final HttpServletRequest request) {
+        final boolean online = body == null || body.online() == null || body.online();
         presenceService.setOnline(authContext.require(request).getId(), online);
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{currentUserId}/friends")
     public ResponseEntity<UserResponse> addFriend(
-            @PathVariable UUID currentUserId,
-            @RequestBody FriendRequest req,
-            HttpServletRequest request) {
+            @PathVariable final UUID currentUserId,
+            @RequestBody final FriendRequest req,
+            final HttpServletRequest request) {
 
-        UUID authenticatedUserId = authContext.require(request).getId();
+        final UUID authenticatedUserId = authContext.require(request).getId();
         requireSameUser(currentUserId, authenticatedUserId);
         return ResponseEntity.ok(userService.addFriend(authenticatedUserId, req.getPhoneNumber()));
     }
 
     @GetMapping("/{currentUserId}/friends")
     public ResponseEntity<List<UserResponse>> getFriends(
-            @PathVariable UUID currentUserId,
-            HttpServletRequest request) {
-        UUID authenticatedUserId = authContext.require(request).getId();
+            @PathVariable final UUID currentUserId,
+            final HttpServletRequest request) {
+        final UUID authenticatedUserId = authContext.require(request).getId();
         requireSameUser(currentUserId, authenticatedUserId);
         return ResponseEntity.ok(userService.getFriends(authenticatedUserId));
     }
 
     @GetMapping("/{viewerId}/friend/{targetId}")
     public ResponseEntity<UserResponse> getFriend(
-            @PathVariable UUID viewerId,
-            @PathVariable UUID targetId,
-            HttpServletRequest request) {
+            @PathVariable final UUID viewerId,
+            @PathVariable final UUID targetId,
+            final HttpServletRequest request) {
 
-        UUID authenticatedUserId = authContext.require(request).getId();
+        final UUID authenticatedUserId = authContext.require(request).getId();
         requireSameUser(viewerId, authenticatedUserId);
         return ResponseEntity.ok(userService.getUser(authenticatedUserId, targetId));
     }
 
-    private void requireSameUser(UUID requestedUserId, UUID authenticatedUserId) {
+    private void requireSameUser(final UUID requestedUserId, final UUID authenticatedUserId) {
         if (!authenticatedUserId.equals(requestedUserId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,

@@ -25,44 +25,45 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class MessageServiceTest {
 
-    @Mock private MessageRepository messageRepository;
-    @Mock private ChatRoomRepository chatRoomRepository;
-    @Mock private ChatRoomUserRepository chatRoomUserRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private ObjectProvider<OutboxWriter> outboxWriter;
-    @Mock private RoomSequenceAllocator sequenceAllocator;
-    @Mock private ApplicationEventPublisher eventPublisher;
-
-    @InjectMocks private MessageService messageService;
-
     private final UUID roomId = UUID.randomUUID();
     private final UUID senderId = UUID.randomUUID();
+    @Mock
+    private MessageRepository messageRepository;
+    @Mock
+    private ChatRoomRepository chatRoomRepository;
+    @Mock
+    private ChatRoomUserRepository chatRoomUserRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private ObjectProvider<OutboxWriter> outboxWriter;
+    @Mock
+    private RoomSequenceAllocator sequenceAllocator;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+    @InjectMocks
+    private MessageService messageService;
 
     @Test
     void duplicateUuidReturnsOriginalMessageWithoutAllocatingSequence() {
-        ChatMessage dto = ChatMessage.builder()
+        final ChatMessage dto = ChatMessage.builder()
                 .uuid("client-uuid")
                 .chatRoomId(roomId)
                 .content("hello")
                 .type(MessageType.TEXT.getValue())
                 .build();
-        Message original = Message.builder().uuid("client-uuid").build();
+        final Message original = Message.builder().uuid("client-uuid").build();
 
         when(chatRoomUserRepository.existsByUser_IdAndChatRoom_Id(senderId, roomId)).thenReturn(true);
         when(messageRepository.findByUuid("client-uuid")).thenReturn(Optional.of(original));
 
-        Message result = messageService.storeIncomingMessage(dto, senderId);
+        final Message result = messageService.storeIncomingMessage(dto, senderId);
 
         assertSame(original, result);
         verify(sequenceAllocator).lockRequest("client-uuid");
@@ -75,22 +76,22 @@ class MessageServiceTest {
 
     @Test
     void newMessageUsesDatabaseSequenceAndWritesOutboxInSameCall() {
-        OutboxWriter writer = org.mockito.Mockito.mock(OutboxWriter.class);
+        final OutboxWriter writer = org.mockito.Mockito.mock(OutboxWriter.class);
         doAnswer(invocation -> {
-            Consumer<OutboxWriter> consumer = invocation.getArgument(0);
+            final Consumer<OutboxWriter> consumer = invocation.getArgument(0);
             consumer.accept(writer);
             return null;
         }).when(outboxWriter).ifAvailable(any());
 
-        ChatMessage dto = ChatMessage.builder()
+        final ChatMessage dto = ChatMessage.builder()
                 .uuid("new-uuid")
                 .chatRoomId(roomId)
                 .content("hello")
                 .type(MessageType.TEXT.getValue())
                 .build();
-        ChatRoom room = ChatRoom.builder().id(roomId).lastSequence(0).build();
-        User sender = User.builder().id(senderId).username("alice").build();
-        Message saved = Message.builder()
+        final ChatRoom room = ChatRoom.builder().id(roomId).lastSequence(0).build();
+        final User sender = User.builder().id(senderId).username("alice").build();
+        final Message saved = Message.builder()
                 .id(UUID.randomUUID())
                 .uuid("new-uuid")
                 .chatRoom(room)
@@ -109,7 +110,7 @@ class MessageServiceTest {
                 eq("hello"), eq("Text"), any(), eq(7L))).thenReturn(1);
         when(messageRepository.findById(any())).thenReturn(Optional.of(saved));
 
-        Message result = messageService.storeIncomingMessage(dto, senderId);
+        final Message result = messageService.storeIncomingMessage(dto, senderId);
 
         assertSame(saved, result);
         assertEquals(7L, room.getLastSequence());
@@ -120,9 +121,9 @@ class MessageServiceTest {
 
     @Test
     void findByUuidResponseReturnsTheOriginalMessageForARetry() {
-        ChatRoom room = ChatRoom.builder().id(roomId).build();
-        User sender = User.builder().id(senderId).username("alice").build();
-        Message original = Message.builder()
+        final ChatRoom room = ChatRoom.builder().id(roomId).build();
+        final User sender = User.builder().id(senderId).username("alice").build();
+        final Message original = Message.builder()
                 .uuid("retry-uuid")
                 .chatRoom(room)
                 .sender(sender)
@@ -134,7 +135,7 @@ class MessageServiceTest {
 
         when(messageRepository.findByUuid("retry-uuid")).thenReturn(Optional.of(original));
 
-        var response = messageService.findByUuidResponse("retry-uuid");
+        final var response = messageService.findByUuidResponse("retry-uuid");
 
         assertEquals("retry-uuid", response.getUuid());
         assertEquals(12L, response.getSequenceNumber());

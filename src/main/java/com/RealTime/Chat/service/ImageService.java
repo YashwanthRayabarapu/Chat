@@ -2,14 +2,14 @@ package com.RealTime.Chat.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.util.unit.DataSize;
+import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import javax.imageio.ImageIO;
 import java.util.UUID;
 
 @Service
@@ -21,7 +21,7 @@ public class ImageService {
     @Value("${app.media.max-size:20MB}")
     private DataSize maxSize;
 
-    public String saveProfile(Long roomId, MultipartFile file) throws IOException {
+    public String saveProfile(final Long roomId, final MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("An image file is required");
         }
@@ -29,8 +29,8 @@ public class ImageService {
             throw new IllegalArgumentException("Image exceeds the configured upload size limit");
         }
 
-        String contentType = file.getContentType();
-        String extension;
+        final String contentType = file.getContentType();
+        final String extension;
         if ("image/jpeg".equalsIgnoreCase(contentType)) {
             extension = ".jpg";
         } else if ("image/png".equalsIgnoreCase(contentType)) {
@@ -44,11 +44,11 @@ public class ImageService {
             throw new IllegalArgumentException("The uploaded file is not a valid image");
         }
 
-        Path uploadPath = Paths.get(directory).toAbsolutePath().normalize();
+        final Path uploadPath = Paths.get(directory).toAbsolutePath().normalize();
         Files.createDirectories(uploadPath);
 
-        String uniqueFilename = "group_" + roomId + "_" + UUID.randomUUID() + extension;
-        Path filePath = uploadPath.resolve(uniqueFilename).normalize();
+        final String uniqueFilename = "group_" + roomId + "_" + UUID.randomUUID() + extension;
+        final Path filePath = uploadPath.resolve(uniqueFilename).normalize();
         if (!filePath.startsWith(uploadPath)) {
             throw new IllegalArgumentException("Invalid upload path");
         }

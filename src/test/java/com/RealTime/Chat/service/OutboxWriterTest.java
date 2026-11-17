@@ -19,15 +19,17 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class OutboxWriterTest {
 
-    @Mock private OutboxEventRepository outboxEventRepository;
+    @Mock
+    private OutboxEventRepository outboxEventRepository;
 
-    @InjectMocks private OutboxWriter outboxWriter;
+    @InjectMocks
+    private OutboxWriter outboxWriter;
 
     @Test
     void payloadCarriesRoomAsPartitionKeyAndSequenceForClientSorting() {
-        UUID roomId = UUID.randomUUID();
-        UUID messageId = UUID.randomUUID();
-        ChatMessageResponse response = ChatMessageResponse.builder()
+        final UUID roomId = UUID.randomUUID();
+        final UUID messageId = UUID.randomUUID();
+        final ChatMessageResponse response = ChatMessageResponse.builder()
                 .uuid("uuid-1")
                 .chatRoomId(roomId)
                 .sequenceNumber(41L)
@@ -37,9 +39,9 @@ class OutboxWriterTest {
 
         outboxWriter.write(messageId, roomId, response);
 
-        ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
+        final ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(captor.capture());
-        OutboxEvent event = captor.getValue();
+        final OutboxEvent event = captor.getValue();
         assertEquals(KafkaTopics.CHAT_MESSAGES, event.getTopic());
         assertEquals(roomId.toString(), event.getPartitionKey());
         assertEquals(messageId, event.getAggregateId());

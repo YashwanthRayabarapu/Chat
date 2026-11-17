@@ -18,11 +18,11 @@ public class MessageUserVisibilityDtoToMessageUserVisibilityConverter
     private final MessageRepository messageRepository;
 
     @Override
-    public MessageUserVisibility convert(MappingContext<MessageUserVisibilityDTO, MessageUserVisibility> context) {
-        MessageUserVisibilityDTO src = context.getSource();
+    public MessageUserVisibility convert(final MappingContext<MessageUserVisibilityDTO, MessageUserVisibility> context) {
+        final MessageUserVisibilityDTO src = context.getSource();
         if (src == null) return null;
 
-        var entity = context.getDestination() != null ? context.getDestination()
+        final var entity = context.getDestination() != null ? context.getDestination()
                 : new MessageUserVisibility();
         entity.setId(src.getId());
         if (src.getUserId() != null) {

@@ -24,7 +24,7 @@ public class OutboxWriter {
 
     private final OutboxEventRepository outboxEventRepository;
 
-    public void write(UUID messageId, UUID roomId, ChatMessageResponse response) {
+    public void write(final UUID messageId, final UUID roomId, final ChatMessageResponse response) {
         outboxEventRepository.save(OutboxEvent.builder()
                 .aggregateType("MESSAGE")
                 .aggregateId(messageId)
@@ -36,8 +36,8 @@ public class OutboxWriter {
                 .build());
     }
 
-    private Map<String, Object> toPayload(ChatMessageResponse response) {
-        Map<String, Object> payload = new HashMap<>();
+    private Map<String, Object> toPayload(final ChatMessageResponse response) {
+        final Map<String, Object> payload = new HashMap<>();
         payload.put("uuid", response.getUuid());
         payload.put("chatRoomId", response.getChatRoomId() == null ? null : response.getChatRoomId().toString());
         payload.put("senderId", response.getSenderId() == null ? null : response.getSenderId().toString());

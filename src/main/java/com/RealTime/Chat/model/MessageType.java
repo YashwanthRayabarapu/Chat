@@ -1,10 +1,12 @@
 package com.RealTime.Chat.model;
 
 import io.micrometer.common.util.StringUtils;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 
+@Getter
 @RequiredArgsConstructor
 public enum MessageType {
     TEXT("Text"),
@@ -16,7 +18,7 @@ public enum MessageType {
 
     private final String value;
 
-    public static MessageType of(String value) {
+    public static MessageType of(final String value) {
         if (StringUtils.isBlank(value)) {
             return TEXT;
         }
@@ -25,8 +27,6 @@ public enum MessageType {
                 .findFirst()
                 .orElse(TEXT);
     }
-    public String getValue() {
-        return value;
-    }
+
 }
 
