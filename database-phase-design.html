@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat System — Database Phase Design</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --border: #2a2d3a;
+    --accent: #6c63ff;
+    --accent-light: #8b83ff;
+    --text: #e4e4e7;
+    --text-dim: #9ca3af;
+    --pk: #fbbf24;
+    --fk: #34d399;
+    --unique: #f472b6;
+    --type: #60a5fa;
+    --table-user: #818cf8;
+    --table-room: #34d399;
+    --table-message: #f472b6;
+    --table-join: #fbbf24;
+    --table-status: #60a5fa;
+    --table-privacy: #fb923c;
+    --table-friend: #a78bfa;
+    --table-outbox: #f87171;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: auto;
+  }
+  header {
+    text-align: center;
+    padding: 40px 20px 20px;
+    background: linear-gradient(135deg, #1a1d27 0%, #0f1117 100%);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p { color: var(--text-dim); margin-top: 8px; font-size: 0.95rem; }
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 10px 24px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { border-color: var(--accent); color: var(--text); }
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .tab-content { display: none; padding: 30px; }
+  .tab-content.active { display: block; }
+
+  /* ER Diagram */
+  .er-container {
+    position: relative;
+    width: 1500px;
+    min-height: 1200px;
+    margin: 0 auto;
+  }
+  .er-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .table-card {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    z-index: 2;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+    transition: box-shadow 0.2s, transform 0.2s;
+    min-width: 280px;
+  }
+  .table-card:hover {
+    box-shadow: 0 8px 40px rgba(108,99,255,0.2);
+    transform: translateY(-2px);
+  }
+  .table-header {
+    padding: 12px 16px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-header .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .table-body { padding: 8px 0; }
+  .col-row {
+    display: flex;
+    align-items: center;
+    padding: 4px 16px;
+    font-size: 0.82rem;
+    gap: 8px;
+    transition: background 0.15s;
+  }
+  .col-row:hover { background: rgba(255,255,255,0.03); }
+  .col-key {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    min-width: 24px;
+    text-align: center;
+  }
+  .col-key.pk { background: rgba(251,191,36,0.15); color: var(--pk); }
+  .col-key.fk { background: rgba(52,211,153,0.15); color: var(--fk); }
+  .col-key.uq { background: rgba(244,114,182,0.15); color: var(--unique); }
+  .col-name { flex: 1; color: var(--text); font-family: 'Consolas', 'Courier New', monospace; }
+  .col-type { color: var(--type); font-family: 'Consolas', 'Courier New', monospace; font-size: 0.78rem; }
+  .col-null { color: var(--text-dim); font-size: 0.7rem; }
+
+  /* Data Flow */
+  .flow-container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .flow-phase {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .flow-phase::before {
+    content: attr(data-phase);
+    position: absolute;
+    top: -12px; left: 20px;
+    background: var(--accent);
+    color: #fff;
+    padding: 2px 12px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .flow-phase h3 {
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    color: var(--text);
+  }
+  .flow-phase p {
+    color: var(--text-dim);
+    font-size: 0.88rem;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .flow-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .flow-step {
+    background: rgba(108,99,255,0.08);
+    border: 1px solid rgba(108,99,255,0.2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    min-width: 160px;
+    text-align: center;
+    flex: 1;
+  }
+  .flow-step .step-icon { font-size: 1.5rem; margin-bottom: 6px; }
+  .flow-step .step-label { font-weight: 600; margin-bottom: 4px; }
+  .flow-step .step-desc { color: var(--text-dim); font-size: 0.78rem; line-height: 1.4; }
+  .flow-arrow {
+    font-size: 1.5rem;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .flow-tables {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .flow-table-tag {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-family: 'Consolas', monospace;
+    color: var(--type);
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    padding: 16px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  /* Relationship lines */
+  .rel-line { stroke: var(--border); stroke-width: 2; fill: none; }
+  .rel-label {
+    fill: var(--text-dim);
+    font-size: 11px;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+  }
+
+  /* Stats */
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    padding: 20px;
+    flex-wrap: wrap;
+  }
+  .stat-card {
+    text-align: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 28px;
+  }
+  .stat-num {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-label { color: var(--text-dim); font-size: 0.8rem; margin-top: 4px; }
+
+  /* Schema details */
+  .schema-section {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .migration-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .migration-card h4 {
+    font-size: 1rem;
+    margin-bottom: 8px;
+    color: var(--accent-light);
+  }
+  .migration-card p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .migration-card ul {
+    list-style: none;
+    padding: 0;
+    margin-top: 8px;
+  }
+  .migration-card li {
+    padding: 4px 0;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  .migration-card li:last-child { border-bottom: none; }
+  .migration-card li code {
+    background: rgba(255,255,255,0.05);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-family: 'Consolas', monospace;
+    color: var(--blue);
+    font-size: 0.78rem;
+  }
+  .enum-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .enum-card h4 {
+    font-size: 1rem;
+    margin-bottom: 8px;
+    color: var(--pink);
+  }
+  .enum-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .enum-val {
+    background: rgba(244,114,182,0.1);
+    border: 1px solid rgba(244,114,182,0.3);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    font-family: 'Consolas', monospace;
+    color: var(--pink);
+  }
+  .index-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .index-card h4 {
+    font-size: 1rem;
+    margin-bottom: 8px;
+    color: var(--green);
+  }
+  .index-list {
+    list-style: none;
+    padding: 0;
+  }
+  .index-list li {
+    padding: 4px 0;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    font-family: 'Consolas', monospace;
+  }
+  .index-list li code {
+    color: var(--blue);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🗄️ Chat System — Database Phase Design</h1>
+  <p>Complete Entity-Relationship Diagram, Data Flow Architecture, and Schema Details</p>
+</header>
+
+<div class="stats">
+  <div class="stat-card"><div class="stat-num">9</div><div class="stat-label">Tables</div></div>
+  <div class="stat-card"><div class="stat-num">55+</div><div class="stat-label">Columns</div></div>
+  <div class="stat-card"><div class="stat-num">14</div><div class="stat-label">Relationships</div></div>
+  <div class="stat-card"><div class="stat-num">6</div><div class="stat-label">Migrations</div></div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('er')">📊 ER Diagram</button>
+  <button class="tab-btn" onclick="showTab('flow')">🔄 Data Flow</button>
+  <button class="tab-btn" onclick="showTab('schema')">📋 Schema Details</button>
+</div>
+
+<!-- ==================== ER DIAGRAM TAB ==================== -->
+<div id="tab-er" class="tab-content active">
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--pk)"></div> Primary Key</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--fk)"></div> Foreign Key</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--unique)"></div> Unique</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-user)"></div> Core Entities</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-room)"></div> Chat Rooms</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-message)"></div> Messages</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-join)"></div> Join Tables</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-status)"></div> Status</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-privacy)"></div> Privacy</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-friend)"></div> Social</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--table-outbox)"></div> Outbox</div>
+  </div>
+
+  <div class="er-container" id="erContainer">
+    <svg class="er-svg" id="erSvg"></svg>
+
+    <!-- USERS -->
+    <div class="table-card" id="tbl-users" style="left:50px; top:20px; width:310px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-user)"></span>users</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">UUID</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key uq">UQ</span><span class="col-name">username</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key uq">UQ</span><span class="col-name">email</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key uq">UQ</span><span class="col-name">phone_number</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">password_hash</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">display_name</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">avatar_url</span><span class="col-type">TEXT</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">status_message</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">online</span><span class="col-type">BOOLEAN</span><span class="col-null">DEFAULT FALSE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">last_seen_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">created_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">DEFAULT NOW()</span></div>
+      </div>
+    </div>
+
+    <!-- CHAT_ROOMS -->
+    <div class="table-card" id="tbl-chat_rooms" style="left:50px; top:420px; width:330px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-room)"></span>chat_rooms</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">UUID</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">name</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">is_group_chat</span><span class="col-type">BOOLEAN</span><span class="col-null">DEFAULT FALSE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">last_sequence</span><span class="col-type">BIGINT</span><span class="col-null">DEFAULT 0</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">created_by</span><span class="col-type">UUID → users</span><span class="col-null">SET NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">last_message_id</span><span class="col-type">UUID → messages</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">created_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">DEFAULT NOW()</span></div>
+      </div>
+    </div>
+
+    <!-- MESSAGES -->
+    <div class="table-card" id="tbl-messages" style="left:430px; top:420px; width:340px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-message)"></span>messages</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">UUID</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key uq">UQ</span><span class="col-name">uuid</span><span class="col-type">VARCHAR(64)</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">chat_room_id</span><span class="col-type">UUID → chat_rooms</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">sender_id</span><span class="col-type">UUID → users</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">content</span><span class="col-type">TEXT</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">type</span><span class="col-type">VARCHAR(50)</span><span class="col-null">DEFAULT 'text'</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">sequence_number</span><span class="col-type">BIGINT</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">system_message</span><span class="col-type">BOOLEAN</span><span class="col-null">DEFAULT FALSE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">created_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">DEFAULT NOW()</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">edited_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">deleted_for_everyone</span><span class="col-type">BOOLEAN</span><span class="col-null">DEFAULT FALSE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">metadata</span><span class="col-type">JSONB</span><span class="col-null">NULL</span></div>
+      </div>
+    </div>
+
+    <!-- CHAT_ROOM_USERS -->
+    <div class="table-card" id="tbl-chat_room_users" style="left:430px; top:20px; width:310px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-join)"></span>chat_room_users</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">BIGSERIAL</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">chat_room_id</span><span class="col-type">UUID → chat_rooms</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">user_id</span><span class="col-type">UUID → users</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">joined_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">DEFAULT NOW()</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">is_admin</span><span class="col-type">BOOLEAN</span><span class="col-null">DEFAULT FALSE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">muted_until</span><span class="col-type">TIMESTAMP</span><span class="col-null">NULL</span></div>
+        <div class="col-row" style="color:var(--unique);font-size:0.75rem;padding-left:16px;">UNIQUE(chat_room_id, user_id)</div>
+      </div>
+    </div>
+
+    <!-- MESSAGE_STATUS -->
+    <div class="table-card" id="tbl-message_status" style="left:830px; top:420px; width:310px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-status)"></span>message_status</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">BIGSERIAL</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">message_id</span><span class="col-type">UUID → messages</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">user_id</span><span class="col-type">UUID → users</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">delivered_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">state</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">read_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">NULL</span></div>
+        <div class="col-row" style="color:var(--unique);font-size:0.75rem;padding-left:16px;">UNIQUE(message_id, user_id)</div>
+      </div>
+    </div>
+
+    <!-- MESSAGE_USER_VISIBILITY -->
+    <div class="table-card" id="tbl-message_user_visibility" style="left:830px; top:20px; width:310px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-status)"></span>message_user_visibility</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">BIGSERIAL</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">message_id</span><span class="col-type">UUID → messages</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">user_id</span><span class="col-type">UUID → users</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">deleted_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">NULL</span></div>
+        <div class="col-row" style="color:var(--unique);font-size:0.75rem;padding-left:16px;">UNIQUE(message_id, user_id)</div>
+      </div>
+    </div>
+
+    <!-- OUTBOX_EVENTS -->
+    <div class="table-card" id="tbl-outbox_events" style="left:1200px; top:420px; width:290px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-outbox)"></span>outbox_events</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">BIGSERIAL</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">aggregate_type</span><span class="col-type">VARCHAR(100)</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">aggregate_id</span><span class="col-type">UUID</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">topic</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">partition_key</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">payload</span><span class="col-type">JSONB</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">created_at</span><span class="col-type">TIMESTAMPTZ</span><span class="col-null">DEFAULT NOW()</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">published_at</span><span class="col-type">TIMESTAMPTZ</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">attempts</span><span class="col-type">INTEGER</span><span class="col-null">DEFAULT 0</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">last_error</span><span class="col-type">TEXT</span><span class="col-null">NULL</span></div>
+      </div>
+    </div>
+
+    <!-- FRIENDS -->
+    <div class="table-card" id="tbl-friends" style="left:1200px; top:20px; width:260px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-friend)"></span>friends</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">UUID</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">user_id</span><span class="col-type">UUID → users</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">friend_id</span><span class="col-type">UUID → users</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">created_at</span><span class="col-type">TIMESTAMP</span><span class="col-null">DEFAULT NOW()</span></div>
+        <div class="col-row" style="color:var(--unique);font-size:0.75rem;padding-left:16px;">UNIQUE(user_id, friend_id)</div>
+      </div>
+    </div>
+
+    <!-- USER_PRIVACY_SETTINGS -->
+    <div class="table-card" id="tbl-user_privacy_settings" style="left:50px; top:800px; width:310px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-privacy)"></span>user_privacy_settings</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">id</span><span class="col-type">BIGSERIAL</span><span class="col-null">NOT NULL</span></div>
+        <div class="col-row"><span class="col-key fk">FK</span><span class="col-name">user_id</span><span class="col-type">UUID → users</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">avatar_visibility</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">last_seen_visibility</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">status_visibility</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">online_visibility</span><span class="col-type">VARCHAR(255)</span><span class="col-null">NULL</span></div>
+        <div class="col-row"><span class="col-key"></span><span class="col-name">read_receipts_enabled</span><span class="col-type">BOOLEAN</span><span class="col-null">DEFAULT FALSE</span></div>
+      </div>
+    </div>
+
+    <!-- BLOCKED_USERS -->
+    <div class="table-card" id="tbl-blocked_users" style="left:430px; top:800px; width:310px;">
+      <div class="table-header"><span class="dot" style="background:var(--table-privacy)"></span>blocked_users</div>
+      <div class="table-body">
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">privacy_settings_id</span><span class="col-type">BIGINT</span><span class="col-null">CASCADE</span></div>
+        <div class="col-row"><span class="col-key pk">PK</span><span class="col-name">blocked_user_id</span><span class="col-type">UUID → users</span><span class="col-null">CASCADE</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== DATA FLOW TAB ==================== -->
+<div id="tab-flow" class="tab-content">
+  <div class="flow-container">
+
+    <div class="flow-phase" data-phase="Phase 1">
+      <h3>🔐 User Registration & Authentication</h3>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="step-icon">📝</div><div class="step-label">Sign Up</div><div class="step-desc">Username, email, phone</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🔒</div><div class="step-label">BCrypt Hash</div><div class="step-desc">Password hashed & stored</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🪪</div><div class="step-label">JWT Token</div><div class="step-desc">Auth token issued</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">⚙️</div><div class="step-label">Privacy Defaults</div><div class="step-desc">Default settings created</div></div>
+      </div>
+      <div class="flow-tables">
+        <span class="flow-table-tag">users</span>
+        <span class="flow-table-tag">user_privacy_settings</span>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Phase 2">
+      <h3>👥 Social Graph — Friends</h3>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="step-icon">🔍</div><div class="step-label">Search User</div><div class="step-desc">By username or phone</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🤝</div><div class="step-label">Friend Request</div><div class="step-desc">Send request to target user</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">✅</div><div class="step-label">Accept</div><div class="step-desc">Bidirectional link created</div></div>
+      </div>
+      <div class="flow-tables">
+        <span class="flow-table-tag">users</span>
+        <span class="flow-table-tag">friends</span>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Phase 3">
+      <h3>💬 Chat Room Creation</h3>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="step-icon">➕</div><div class="step-label">Create Room</div><div class="step-desc">1:1 or group chat</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">👥</div><div class="step-label">Add Members</div><div class="step-desc">Join users to room</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🔢</div><div class="step-label">Sequence Init</div><div class="step-desc">last_sequence = 0</div></div>
+      </div>
+      <div class="flow-tables">
+        <span class="flow-table-tag">chat_rooms</span>
+        <span class="flow-table-tag">chat_room_users</span>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Phase 4">
+      <h3>✉️ Message Lifecycle</h3>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="step-icon">✏️</div><div class="step-label">Compose</div><div class="step-desc">Client creates message</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">📤</div><div class="step-label">Send</div><div class="step-desc">STOMP → /app/chat.send</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🔐</div><div class="step-label">Validate</div><div class="step-desc">Lock, dedup, membership</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">💾</div><div class="step-label">Persist</div><div class="step-desc">Insert with sequence #</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">📦</div><div class="step-label">Outbox</div><div class="step-desc">Write outbox row (Kafka)</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">📡</div><div class="step-label">Broadcast</div><div class="step-desc">Event or Kafka relay</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">📥</div><div class="step-label">Delivered</div><div class="step-desc">WebSocket to subscribers</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">👁️</div><div class="step-label">Read</div><div class="step-desc">Status updated to READ</div></div>
+      </div>
+      <div class="flow-tables">
+        <span class="flow-table-tag">messages</span>
+        <span class="flow-table-tag">chat_rooms</span>
+        <span class="flow-table-tag">message_status</span>
+        <span class="flow-table-tag">outbox_events</span>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Phase 5">
+      <h3>🔒 Privacy & Blocking</h3>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="step-icon">⚙️</div><div class="step-label">Set Privacy</div><div class="step-desc">Avatar, last seen, online, read receipts</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🚫</div><div class="step-label">Block User</div><div class="step-desc">Add to blocked_users list</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🔇</div><div class="step-label">Filter</div><div class="step-desc">Blocked users hidden from searches</div></div>
+      </div>
+      <div class="flow-tables">
+        <span class="flow-table-tag">user_privacy_settings</span>
+        <span class="flow-table-tag">blocked_users</span>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Phase 6">
+      <h3>🗑️ Message Deletion</h3>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="step-icon">🗑️</div><div class="step-label">Delete for Me</div><div class="step-desc">Set deleted_at in message_user_visibility</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">🚫</div><div class="step-label">Delete for All</div><div class="step-desc">Set deleted_for_everyone = true</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">👁️</div><div class="step-label">Visibility</div><div class="step-desc">Filtered per-user on read</div></div>
+      </div>
+      <div class="flow-tables">
+        <span class="flow-table-tag">messages</span>
+        <span class="flow-table-tag">message_user_visibility</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== SCHEMA DETAILS TAB ==================== -->
+<div id="tab-schema" class="tab-content">
+  <div class="schema-section">
+
+    <h3 style="margin-bottom:16px;color:var(--accent-light);">📦 Migrations</h3>
+
+    <div class="migration-card">
+      <h4>V1 — Baseline Schema</h4>
+      <p>Initial database schema with core messaging tables.</p>
+      <ul>
+        <li><code>users</code> — id, username (unique), password_hash, display_name, avatar_url, online, last_seen_at, created_at</li>
+        <li><code>chat_rooms</code> — id, name, is_group_chat, created_by (FK→users), last_message_id (FK→messages), created_at</li>
+        <li><code>messages</code> — id, uuid (unique), chat_room_id (FK), sender_id (FK), content, type, sequence_number, created_at, edited_at, deleted_for_everyone, metadata (JSONB)</li>
+        <li><code>chat_room_users</code> — id, chat_room_id (FK), user_id (FK), joined_at, is_admin, muted_until; UNIQUE(chat_room_id, user_id)</li>
+        <li><code>message_status</code> — id, message_id (FK), user_id (FK), delivered_at, state, read_at; UNIQUE(message_id, user_id)</li>
+        <li><code>message_user_visibility</code> — id, message_id (FK), user_id (FK), deleted_at; UNIQUE(message_id, user_id)</li>
+      </ul>
+    </div>
+
+    <div class="migration-card">
+      <h4>V2 — Friends Table</h4>
+      <p>Social graph for friend relationships.</p>
+      <ul>
+        <li><code>friends</code> — id, user_id (FK→users), friend_id (FK→users), created_at; UNIQUE(user_id, friend_id)</li>
+      </ul>
+    </div>
+
+    <div class="migration-card">
+      <h4>V3 — User Password Hash</h4>
+      <p>Added password authentication support.</p>
+      <ul>
+        <li>Added <code>password_hash VARCHAR(255)</code> to <code>users</code> table</li>
+      </ul>
+    </div>
+
+    <div class="migration-card">
+      <h4>V4 — Email, Presence & Message Columns</h4>
+      <p>Extended user and message schemas.</p>
+      <ul>
+        <li>Added <code>email</code> (unique) and <code>phone_number</code> (unique) to <code>users</code></li>
+        <li>Added <code>status_message</code> to <code>users</code></li>
+        <li>Added <code>system_message</code> (BOOLEAN) to <code>messages</code></li>
+      </ul>
+    </div>
+
+    <div class="migration-card">
+      <h4>V5 — Privacy & Message Status Schema</h4>
+      <p>Privacy settings and read receipt controls.</p>
+      <ul>
+        <li><code>user_privacy_settings</code> — id, user_id (FK→users), avatar_visibility, last_seen_visibility, status_visibility, online_visibility, read_receipts_enabled</li>
+        <li><code>blocked_users</code> — composite PK (privacy_settings_id, blocked_user_id FK→users)</li>
+      </ul>
+    </div>
+
+    <div class="migration-card">
+      <h4>V6 — Messaging Outbox & Sequences</h4>
+      <p>Transactional outbox pattern for reliable Kafka publishing and atomic per-room sequence allocation.</p>
+      <ul>
+        <li>Backfilled <code>messages.uuid</code> (gen_random_uuid) and <code>messages.sequence_number</code> (ROW_NUMBER per room)</li>
+        <li>Altered <code>messages.uuid</code> and <code>messages.sequence_number</code> to NOT NULL</li>
+        <li>Added <code>chat_rooms.last_sequence BIGINT NOT NULL DEFAULT 0</code> — atomic per-room counter</li>
+        <li>Created unique index <code>ux_messages_room_sequence</code> on (chat_room_id, sequence_number)</li>
+        <li>Created index <code>idx_messages_room_sequence_desc</code> on (chat_room_id, sequence_number DESC)</li>
+        <li><code>outbox_events</code> — id, aggregate_type, aggregate_id, topic, partition_key, payload (JSONB), created_at, published_at, attempts, last_error</li>
+        <li>Created partial index <code>idx_outbox_unpublished</code> on (id) WHERE published_at IS NULL</li>
+      </ul>
+    </div>
+
+    <h3 style="margin:24px 0 16px;color:var(--pink);">🏷️ Enums</h3>
+
+    <div class="enum-card">
+      <h4>MessageType</h4>
+      <div class="enum-values">
+        <span class="enum-val">Text</span>
+        <span class="enum-val">Image</span>
+        <span class="enum-val">File</span>
+        <span class="enum-val">Audio</span>
+        <span class="enum-val">Video</span>
+        <span class="enum-val">System</span>
+      </div>
+    </div>
+
+    <div class="enum-card">
+      <h4>MessageState</h4>
+      <div class="enum-values">
+        <span class="enum-val">SENT</span>
+        <span class="enum-val">DELIVERED</span>
+        <span class="enum-val">READ</span>
+        <span class="enum-val">FAILED</span>
+      </div>
+    </div>
+
+    <h3 style="margin:24px 0 16px;color:var(--green);">📑 Database Indexes</h3>
+
+    <div class="index-card">
+      <h4>Users</h4>
+      <ul class="index-list">
+        <li><code>ux_users_username</code> — UNIQUE on username</li>
+        <li><code>ux_users_email</code> — UNIQUE on email</li>
+        <li><code>ux_users_phone_number</code> — UNIQUE on phone_number</li>
+      </ul>
+    </div>
+
+    <div class="index-card">
+      <h4>Messages</h4>
+      <ul class="index-list">
+        <li><code>ux_messages_uuid</code> — UNIQUE on uuid</li>
+        <li><code>ux_messages_room_sequence</code> — UNIQUE on (chat_room_id, sequence_number)</li>
+        <li><code>idx_messages_room_sequence_desc</code> — (chat_room_id, sequence_number DESC)</li>
+        <li><code>idx_messages_chat_room</code> — (chat_room_id)</li>
+      </ul>
+    </div>
+
+    <div class="index-card">
+      <h4>Chat Room Users</h4>
+      <ul class="index-list">
+        <li><code>ux_chat_room_users</code> — UNIQUE on (chat_room_id, user_id)</li>
+        <li><code>idx_chat_room_users_user</code> — (user_id)</li>
+      </ul>
+    </div>
+
+    <div class="index-card">
+      <h4>Message Status</h4>
+      <ul class="index-list">
+        <li><code>ux_message_status</code> — UNIQUE on (message_id, user_id)</li>
+      </ul>
+    </div>
+
+    <div class="index-card">
+      <h4>Message User Visibility</h4>
+      <ul class="index-list">
+        <li><code>ux_message_user_visibility</code> — UNIQUE on (message_id, user_id)</li>
+      </ul>
+    </div>
+
+    <div class="index-card">
+      <h4>Friends</h4>
+      <ul class="index-list">
+        <li><code>ux_friends</code> — UNIQUE on (user_id, friend_id)</li>
+        <li><code>idx_friends_friend</code> — (friend_id)</li>
+      </ul>
+    </div>
+
+    <div class="index-card">
+      <h4>Outbox Events</h4>
+      <ul class="index-list">
+        <li><code>idx_outbox_unpublished</code> — (id) WHERE published_at IS NULL</li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function showTab(tabId) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// Draw relationship lines on ER diagram
+function drawRelationships() {
+  const svg = document.getElementById('erSvg');
+  const container = document.getElementById('erContainer');
+  const rect = container.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
+
+  const relationships = [
+    // users → chat_rooms (created_by)
+    { from: 'tbl-users', to: 'tbl-chat_rooms', label: 'created_by', fromSide: 'bottom-right', toSide: 'top-right' },
+    // users → messages (sender_id)
+    { from: 'tbl-users', to: 'tbl-messages', label: 'sender_id', fromSide: 'bottom', toSide: 'top' },
+    // chat_rooms → messages (last_message_id)
+    { from: 'tbl-chat_rooms', to: 'tbl-messages', label: 'last_message', fromSide: 'right', toSide: 'left' },
+    // chat_rooms → chat_room_users
+    { from: 'tbl-chat_rooms', to: 'tbl-chat_room_users', label: 'members', fromSide: 'top-right', toSide: 'bottom-left' },
+    // users → chat_room_users
+    { from: 'tbl-users', to: 'tbl-chat_room_users', label: 'members', fromSide: 'bottom-right', toSide: 'top-right' },
+    // messages → message_status
+    { from: 'tbl-messages', to: 'tbl-message_status', label: 'status', fromSide: 'right', toSide: 'left' },
+    // users → message_status
+    { from: 'tbl-users', to: 'tbl-message_status', label: 'per-user', fromSide: 'bottom', toSide: 'top' },
+    // messages → message_user_visibility
+    { from: 'tbl-messages', to: 'tbl-message_user_visibility', label: 'visibility', fromSide: 'top-right', toSide: 'bottom-left' },
+    // users → message_user_visibility
+    { from: 'tbl-users', to: 'tbl-message_user_visibility', label: 'per-user', fromSide: 'right', toSide: 'left' },
+    // users → friends (user_id)
+    { from: 'tbl-users', to: 'tbl-friends', label: 'user', fromSide: 'top-right', toSide: 'bottom-left' },
+    // users → friends (friend_id)
+    { from: 'tbl-users', to: 'tbl-friends', label: 'friend', fromSide: 'right', toSide: 'left' },
+    // users → user_privacy_settings
+    { from: 'tbl-users', to: 'tbl-user_privacy_settings', label: 'settings', fromSide: 'bottom', toSide: 'top' },
+    // user_privacy_settings → blocked_users
+    { from: 'tbl-user_privacy_settings', to: 'tbl-blocked_users', label: 'blocked', fromSide: 'right', toSide: 'left' },
+    // messages → outbox_events (aggregate_id)
+    { from: 'tbl-messages', to: 'tbl-outbox_events', label: 'outbox', fromSide: 'right', toSide: 'left' },
+  ];
+
+  let svgContent = '';
+  relationships.forEach(rel => {
+    const fromEl = document.getElementById(rel.from);
+    const toEl = document.getElementById(rel.to);
+    if (!fromEl || !toEl) return;
+
+    const fromRect = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+
+    const x1 = fromRect.left + fromRect.width / 2 - rect.left;
+    const y1 = fromRect.top + fromRect.height / 2 - rect.top;
+    const x2 = toRect.left + toRect.width / 2 - rect.left;
+    const y2 = toRect.top + toRect.height / 2 - rect.top;
+
+    // Simple midpoint connection
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2;
+
+    svgContent += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="rel-line"/>`;
+    svgContent += `<text x="${midX}" y="${midY - 4}" class="rel-label" text-anchor="middle">${rel.label}</text>`;
+  });
+
+  svg.innerHTML = svgContent;
+}
+
+// Draw on load and resize
+window.addEventListener('load', drawRelationships);
+window.addEventListener('resize', drawRelationships);
+</script>
+</body>
+</html>

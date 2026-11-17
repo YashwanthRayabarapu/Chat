@@ -117,4 +117,26 @@ class MessageServiceTest {
         verify(writer).write(any(), eq(roomId), any());
         verify(eventPublisher).publishEvent(any(MessageCreatedEvent.class));
     }
+
+    @Test
+    void findByUuidResponseReturnsTheOriginalMessageForARetry() {
+        ChatRoom room = ChatRoom.builder().id(roomId).build();
+        User sender = User.builder().id(senderId).username("alice").build();
+        Message original = Message.builder()
+                .uuid("retry-uuid")
+                .chatRoom(room)
+                .sender(sender)
+                .content("hello")
+                .type(MessageType.TEXT)
+                .sequenceNumber(12L)
+                .timestamp(LocalDateTime.now())
+                .build();
+
+        when(messageRepository.findByUuid("retry-uuid")).thenReturn(Optional.of(original));
+
+        var response = messageService.findByUuidResponse("retry-uuid");
+
+        assertEquals("retry-uuid", response.getUuid());
+        assertEquals(12L, response.getSequenceNumber());
+    }
 }

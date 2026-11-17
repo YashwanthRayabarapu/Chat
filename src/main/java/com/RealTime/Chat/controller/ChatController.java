@@ -3,6 +3,7 @@ package com.RealTime.Chat.controller;
 import com.RealTime.Chat.dto.ChatMessage;
 import com.RealTime.Chat.service.MessageService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.stereotype.Controller;
 
@@ -14,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 @RequiredArgsConstructor
+@Slf4j
 public class ChatController {
 
     private final MessageService messageService;
@@ -40,6 +42,13 @@ public class ChatController {
 
         // Ignore any senderId supplied by the client. The sender is derived from
         // the authenticated STOMP Principal established during CONNECT.
-        messageService.storeIncomingMessage(message, authenticatedSenderId);
+        try {
+            messageService.storeIncomingMessage(message, authenticatedSenderId);
+        } catch (MessageService.DuplicateMessageException ex) {
+            // The original message already committed and was broadcast by the
+            // winning request; return its saved form instead of an ERROR frame.
+            log.info("Duplicate STOMP message {} ignored", message.getUuid());
+            messageService.findByUuidResponse(message.getUuid());
+        }
     }
 }

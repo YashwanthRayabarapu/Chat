@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat System — End-to-End Workflow</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --border: #2a2d3a;
+    --accent: #6c63ff;
+    --accent-light: #8b83ff;
+    --text: #e4e4e7;
+    --text-dim: #9ca3af;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --pink: #f472b6;
+    --blue: #60a5fa;
+    --orange: #fb923c;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    text-align: center;
+    padding: 40px 20px 20px;
+    background: linear-gradient(135deg, #1a1d27 0%, #0f1117 100%);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p { color: var(--text-dim); margin-top: 8px; font-size: 0.95rem; }
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 10px 24px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { border-color: var(--accent); color: var(--text); }
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .tab-content { display: none; padding: 30px; }
+  .tab-content.active { display: block; }
+
+  /* Flow containers */
+  .flow-container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .flow-phase {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .flow-phase::before {
+    content: attr(data-phase);
+    position: absolute;
+    top: -12px; left: 20px;
+    background: var(--accent);
+    color: #fff;
+    padding: 2px 12px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .flow-phase h3 {
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    color: var(--text);
+  }
+  .flow-phase p {
+    color: var(--text-dim);
+    font-size: 0.88rem;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .flow-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .flow-step {
+    background: rgba(108,99,255,0.08);
+    border: 1px solid rgba(108,99,255,0.2);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 0.85rem;
+    min-width: 170px;
+    text-align: center;
+    flex: 1;
+  }
+  .flow-step .step-icon { font-size: 1.5rem; margin-bottom: 6px; }
+  .flow-step .step-label { font-weight: 600; margin-bottom: 4px; }
+  .flow-step .step-desc { color: var(--text-dim); font-size: 0.78rem; line-height: 1.4; }
+  .flow-arrow {
+    font-size: 1.5rem;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* Component cards */
+  .component-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .component-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: box-shadow 0.2s;
+  }
+  .component-card:hover {
+    box-shadow: 0 8px 40px rgba(108,99,255,0.15);
+  }
+  .component-card h4 {
+    font-size: 0.95rem;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .component-card h4 .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .component-card p {
+    color: var(--text-dim);
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+  .component-card .file-tag {
+    display: inline-block;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+    font-family: 'Consolas', monospace;
+    color: var(--blue);
+    margin-top: 8px;
+  }
+
+  /* Diagram */
+  .diagram-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    position: relative;
+  }
+  .diagram-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .diagram-box {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 24px;
+    text-align: center;
+    min-width: 180px;
+    position: relative;
+  }
+  .diagram-box.highlight { border-color: var(--accent); }
+  .diagram-box.client { border-color: var(--green); }
+  .diagram-box.auth { border-color: var(--yellow); }
+  .diagram-box.controller { border-color: var(--pink); }
+  .diagram-box.service { border-color: var(--blue); }
+  .diagram-box.db { border-color: var(--orange); }
+  .diagram-box.kafka { border-color: var(--purple); }
+  .diagram-box.event { border-color: var(--accent-light); }
+  .diagram-box h4 { font-size: 0.9rem; margin-bottom: 4px; }
+  .diagram-box p { font-size: 0.75rem; color: var(--text-dim); }
+  .diagram-arrow-down {
+    text-align: center;
+    font-size: 1.8rem;
+    color: var(--accent);
+    margin: 4px 0;
+  }
+  .diagram-label {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    text-align: center;
+    margin: 2px 0;
+    font-style: italic;
+  }
+  .diagram-branch {
+    display: flex;
+    gap: 40px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 16px 0;
+  }
+  .diagram-branch > div {
+    flex: 1;
+    min-width: 280px;
+    max-width: 500px;
+  }
+  .branch-label {
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 4px 16px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    display: inline-block;
+  }
+  .branch-label.local { background: rgba(52,211,153,0.15); color: var(--green); }
+  .branch-label.kafka { background: rgba(167,139,250,0.15); color: var(--purple); }
+
+  /* Security table */
+  .security-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 16px;
+  }
+  .security-table th, .security-table td {
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    text-align: left;
+    font-size: 0.85rem;
+  }
+  .security-table th {
+    background: rgba(108,99,255,0.1);
+    color: var(--accent-light);
+    font-weight: 600;
+  }
+  .security-table td { color: var(--text-dim); }
+
+  /* Stats */
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    padding: 20px;
+    flex-wrap: wrap;
+  }
+  .stat-card {
+    text-align: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 28px;
+  }
+  .stat-num {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-label { color: var(--text-dim); font-size: 0.8rem; margin-top: 4px; }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    padding: 16px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  /* Code annotation */
+  .code-annotation {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.78rem;
+    color: var(--green);
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+  .code-annotation .comment { color: var(--text-dim); }
+  .code-annotation .keyword { color: var(--pink); }
+  .code-annotation .string { color: var(--yellow); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔄 Chat System — End-to-End Workflow</h1>
+  <p>Complete message flow from sender client to receiver client, including authentication, persistence, and broadcast</p>
+</header>
+
+<div class="stats">
+  <div class="stat-card"><div class="stat-num">2</div><div class="stat-label">Messaging Modes</div></div>
+  <div class="stat-card"><div class="stat-num">12+</div><div class="stat-label">Components</div></div>
+  <div class="stat-card"><div class="stat-num">5</div><div class="stat-label">Security Gates</div></div>
+  <div class="stat-card"><div class="stat-num">2</div><div class="stat-label">Protocols</div></div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('overview')">📋 Overview</button>
+  <button class="tab-btn" onclick="showTab('local')">🔌 Local Mode</button>
+  <button class="tab-btn" onclick="showTab('kafka')">📡 Kafka Mode</button>
+  <button class="tab-btn" onclick="showTab('diagram')">📊 Visual Diagram</button>
+  <button class="tab-btn" onclick="showTab('components')">🧩 Components</button>
+  <button class="tab-btn" onclick="showTab('security')">🔐 Security</button>
+</div>
+
+<!-- ==================== OVERVIEW TAB ==================== -->
+<div id="tab-overview" class="tab-content active">
+  <div class="flow-container">
+
+    <div class="flow-phase" data-phase="Architecture">
+      <h3>System Overview</h3>
+      <p>The chat system uses <strong>WebSocket + STOMP</strong> for real-time client-server communication. It supports two messaging modes controlled by <code>app.messaging.mode</code>:</p>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;">
+        <div class="flow-step" style="border-color:var(--green);background:rgba(52,211,153,0.08);">
+          <div class="step-icon">🔌</div>
+          <div class="step-label">Local Mode</div>
+          <div class="step-desc">Spring ApplicationEvents broadcast after DB commit. Default mode, single-server deployments.</div>
+        </div>
+        <div class="flow-step" style="border-color:var(--purple);background:rgba(167,139,250,0.08);">
+          <div class="step-icon">📡</div>
+          <div class="step-label">Kafka Mode</div>
+          <div class="step-desc">Transactional outbox pattern with scheduled relay to Kafka. Multi-server horizontal scaling.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Common Steps">
+      <h3>Steps Shared by Both Modes</h3>
+      <p>Regardless of messaging mode, every message passes through these stages:</p>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="step-icon">🔑</div><div class="step-label">1. Authenticate</div><div class="step-desc">JWT validated at WebSocket handshake and STOMP CONNECT</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">📝</div><div class="step-label">2. Send Message</div><div class="step-desc">Client sends STOMP frame to /app/chat.send</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">✅</div><div class="step-label">3. Validate</div><div class="step-desc">Membership check, duplicate detection, sequence allocation</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="step-icon">💾</div><div class="step-label">4. Persist</div><div class="step-desc">Message saved to PostgreSQL with unique UUID and sequence number</div></div>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Divergence">
+      <h3>Where Modes Diverge</h3>
+      <p>After the message is persisted, the broadcast path differs:</p>
+      <div class="diagram-branch">
+        <div>
+          <div class="branch-label local">Local Mode (default)</div>
+          <div class="flow-steps" style="flex-direction:column;align-items:stretch;">
+            <div class="flow-step"><div class="step-label">MessageCreatedEvent</div><div class="step-desc">Spring event published after DB commit via @TransactionalEventListener</div></div>
+            <div class="flow-arrow" style="text-align:center;">↓</div>
+            <div class="flow-step"><div class="step-label">MessageBroadcastListener</div><div class="step-desc">SimpMessagingTemplate broadcasts to /topic/chatroom.{roomId}</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="branch-label kafka">Kafka Mode</div>
+          <div class="flow-steps" style="flex-direction:column;align-items:stretch;">
+            <div class="flow-step"><div class="step-label">OutboxWriter</div><div class="step-desc">Writes outbox_events row in the same transaction as message insert</div></div>
+            <div class="flow-arrow" style="text-align:center;">↓</div>
+            <div class="flow-step"><div class="step-label">OutboxRelay</div><div class="step-desc">Scheduled poll publishes pending rows to Kafka chat.messages topic</div></div>
+            <div class="flow-arrow" style="text-align:center;">↓</div>
+            <div class="flow-step"><div class="step-label">KafkaMessageConsumer</div><div class="step-desc">Consumes from Kafka and broadcasts to local WebSocket subscribers</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== LOCAL MODE TAB ==================== -->
+<div id="tab-local" class="tab-content">
+  <div class="flow-container">
+
+    <div class="flow-phase" data-phase="Step 1">
+      <h3>🔑 WebSocket Connection & Authentication</h3>
+      <p>Before any messaging, the client establishes an authenticated WebSocket session.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">🌐</div>
+          <div class="step-label">WebSocket Upgrade</div>
+          <div class="step-desc">Client connects to /chatBox endpoint with JWT in Authorization header or chat_token cookie</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">🔍</div>
+          <div class="step-label">JwtHandshakeInterceptor</div>
+          <div class="step-desc">Extracts JWT from Bearer header or cookie, stores in session attributes as CHAT_AUTH_TOKEN</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">📡</div>
+          <div class="step-label">STOMP CONNECT</div>
+          <div class="step-desc">Client sends STOMP CONNECT frame; JwtStompChannelInterceptor validates JWT via AuthService</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">👤</div>
+          <div class="step-label">Principal Attached</div>
+          <div class="step-desc">User ID stored in session, UsernamePasswordAuthenticationToken set as Principal</div>
+        </div>
+      </div>
+      <div class="code-annotation">
+        <span class="comment">// WebSocketConfig.java</span><br>
+        registry.addEndpoint(<span class="string">"/chatBox"</span>).addInterceptors(jwtHandshakeInterceptor).withSockJS();<br>
+        <span class="comment">// JwtStompChannelInterceptor.java — authenticateConnect()</span><br>
+        accessor.setUser(<span class="keyword">new</span> UsernamePasswordAuthenticationToken(userId, <span class="keyword">null</span>, authorities));
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 2">
+      <h3>📡 Client Subscribes to Chat Room</h3>
+      <p>The client subscribes to receive messages for a specific chat room.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">📋</div>
+          <div class="step-label">STOMP SUBSCRIBE</div>
+          <div class="step-desc">Client subscribes to /topic/chatroom.{roomId}</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">🔒</div>
+          <div class="step-label">Authorization Check</div>
+          <div class="step-desc">Interceptor verifies destination pattern and room membership via ChatRoomUserRepository</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">✅</div>
+          <div class="step-label">Subscribed</div>
+          <div class="step-desc">Client will now receive all messages broadcast to this topic</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 3">
+      <h3>✉️ Sender Sends a Message</h3>
+      <p>The sender's client sends a message through the authenticated STOMP session.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">📤</div>
+          <div class="step-label">STOMP SEND</div>
+          <div class="step-desc">Client sends to /app/chat.send with ChatMessage DTO (chatRoomId, content, type, uuid)</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">🛡️</div>
+          <div class="step-label">Destination Check</div>
+          <div class="step-desc">Interceptor allows only /app/chat.send destination</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">🎯</div>
+          <div class="step-label">ChatController</div>
+          <div class="step-desc">@MessageMapping extracts senderId from Principal (ignores client-supplied senderId), assigns UUID if missing</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 4">
+      <h3>💾 Message Validation & Persistence</h3>
+      <p>MessageService performs validation, allocates a sequence number, and persists the message.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">🔐</div>
+          <div class="step-label">Lock Request</div>
+          <div class="step-desc">pg_advisory_xact_lock(uuid) serializes concurrent retries with the same UUID</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">🔍</div>
+          <div class="step-label">Duplicate Check</div>
+          <div class="step-desc">findByUuid() — if exists, return existing message without burning a sequence number</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">👥</div>
+          <div class="step-label">Membership Check</div>
+          <div class="step-desc">requireMember() verifies sender is in the chat room via ChatRoomUserRepository</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">🔢</div>
+          <div class="step-label">Sequence Allocation</div>
+          <div class="step-desc">RoomSequenceAllocator increments chat_rooms.last_sequence atomically in the same transaction</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">💾</div>
+          <div class="step-label">Insert Message</div>
+          <div class="step-desc">insertIfAbsent() with ON CONFLICT(uuid) DO NOTHING — returns 0 if another transaction won the race</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">📊</div>
+          <div class="step-label">Update Room</div>
+          <div class="step-desc">Set lastMessage and lastSequence on the chat room entity</div>
+        </div>
+      </div>
+      <div class="code-annotation">
+        <span class="comment">// MessageService.sendStored()</span><br>
+        sequenceAllocator.<span class="keyword">lockRequest</span>(uuid); <span class="comment">// serialize retries</span><br>
+        <span class="keyword">long</span> sequence = sequenceAllocator.<span class="keyword">next</span>(roomId); <span class="comment">// atomic increment</span><br>
+        <span class="keyword">int</span> inserted = messageRepository.<span class="keyword">insertIfAbsent</span>(id, uuid, ...); <span class="comment">// ON CONFLICT DO NOTHING</span><br>
+        <span class="keyword">if</span> (inserted == <span class="number">0</span>) <span class="keyword">throw new</span> DuplicateMessageException(uuid); <span class="comment">// roll back sequence</span>
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 5 — Local Mode">
+      <h3>📢 Broadcast via Spring Events (Local Mode)</h3>
+      <p>After the database transaction commits, the message is broadcast to all subscribed clients.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">📡</div>
+          <div class="step-label">Publish Event</div>
+          <div class="step-desc">eventPublisher.publishEvent(new MessageCreatedEvent(roomId, response))</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">⏳</div>
+          <div class="step-label">After Commit</div>
+          <div class="step-desc">@TransactionalEventListener(phase=AFTER_COMMIT) ensures broadcast only after DB commit</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">📣</div>
+          <div class="step-label">MessageBroadcastListener</div>
+          <div class="step-desc">SimpMessagingTemplate.convertAndSend() to /topic/chatroom.{roomId}</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">📥</div>
+          <div class="step-label">Receiver Clients</div>
+          <div class="step-desc">All subscribed clients in the room receive the message in real-time via WebSocket</div>
+        </div>
+      </div>
+      <div class="code-annotation">
+        <span class="comment">// MessageBroadcastListener.java</span><br>
+        <span class="keyword">@ConditionalOnProperty</span>(name = <span class="string">"app.messaging.mode"</span>, havingValue = <span class="string">"local"</span>, matchIfMissing = <span class="keyword">true</span>)<br>
+        <span class="keyword">@TransactionalEventListener</span>(phase = TransactionPhase.AFTER_COMMIT)<br>
+        <span class="keyword">public void</span> broadcast(MessageCreatedEvent event) {<br>
+        &nbsp;&nbsp;messagingTemplate.convertAndSend(<span class="string">"/topic/chatroom."</span> + event.roomId(), event.message());<br>
+        }
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== KAFKA MODE TAB ==================== -->
+<div id="tab-kafka" class="tab-content">
+  <div class="flow-container">
+
+    <div class="flow-phase" data-phase="Prerequisite">
+      <h3>⚙️ Kafka Mode Configuration</h3>
+      <p>Kafka mode is enabled by setting <code>app.messaging.mode=kafka</code>. It activates three components conditionally:</p>
+      <div class="flow-steps">
+        <div class="flow-step" style="border-color:var(--purple);background:rgba(167,139,250,0.08);">
+          <div class="step-label">OutboxWriter</div>
+          <div class="step-desc">@ConditionalOnProperty(name="app.messaging.mode", havingValue="kafka")</div>
+        </div>
+        <div class="flow-step" style="border-color:var(--purple);background:rgba(167,139,250,0.08);">
+          <div class="step-label">OutboxRelay</div>
+          <div class="step-desc">@ConditionalOnExpression for kafka mode + app.outbox.relay-enabled=true</div>
+        </div>
+        <div class="flow-step" style="border-color:var(--purple);background:rgba(167,139,250,0.08);">
+          <div class="step-label">KafkaMessageConsumer</div>
+          <div class="step-desc">@ConditionalOnProperty(name="app.messaging.mode", havingValue="kafka")</div>
+        </div>
+      </div>
+      <p style="margin-top:12px;">Note: <strong>MessageBroadcastListener</strong> is <em>disabled</em> in Kafka mode (its condition requires <code>app.messaging.mode=local</code>).</p>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 1-4">
+      <h3>✉️ Steps 1–4: Same as Local Mode</h3>
+      <p>WebSocket authentication, subscription, message sending, and validation/persistence are identical to local mode. The divergence begins after the message is inserted into the database.</p>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 5">
+      <h3>📦 Write to Outbox (Same Transaction)</h3>
+      <p>In Kafka mode, instead of a direct Spring event broadcast, the message response is written to the outbox table within the same transaction.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">📦</div>
+          <div class="step-label">OutboxWriter.write()</div>
+          <div class="step-desc">Creates outbox_events row with aggregateType=MESSAGE, topic=chat.messages, partitionKey=roomId, payload=JSON</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">💾</div>
+          <div class="step-label">Transaction Commit</div>
+          <div class="step-desc">Both the message row and the outbox row are committed atomically</div>
+        </div>
+      </div>
+      <div class="code-annotation">
+        <span class="comment">// OutboxWriter.java</span><br>
+        outboxEventRepository.save(OutboxEvent.builder()<br>
+        &nbsp;&nbsp;.aggregateType(<span class="string">"MESSAGE"</span>)<br>
+        &nbsp;&nbsp;.aggregateId(messageId)<br>
+        &nbsp;&nbsp;.topic(KafkaTopics.CHAT_MESSAGES) <span class="comment">// "chat.messages"</span><br>
+        &nbsp;&nbsp;.partitionKey(roomId.toString()) <span class="comment">// ensures per-room ordering</span><br>
+        &nbsp;&nbsp;.payload(toPayload(response))<br>
+        &nbsp;&nbsp;.build());
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 6">
+      <h3>🔄 OutboxRelay — Scheduled Publisher</h3>
+      <p>A scheduled task polls the outbox for unpublished events and publishes them to Kafka.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">⏰</div>
+          <div class="step-label">Scheduled Poll</div>
+          <div class="step-desc">@Scheduled(fixedDelay=200ms) queries outbox_events WHERE published_at IS NULL FOR UPDATE SKIP LOCKED</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">📤</div>
+          <div class="step-label">Publish to Kafka</div>
+          <div class="step-desc">Sends ProducerRecord to chat.messages topic, keyed by roomId for per-room ordering</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">✅</div>
+          <div class="step-label">Mark Published</div>
+          <div class="step-desc">On success: SET published_at=NOW(). On failure: SET attempts=attempts+1, last_error=reason (up to maxAttempts)</div>
+        </div>
+      </div>
+      <div class="code-annotation">
+        <span class="comment">// OutboxRelay.java</span><br>
+        <span class="keyword">@Scheduled</span>(fixedDelayString = <span class="string">"${app.outbox.poll-interval-ms:200}"</span>)<br>
+        <span class="keyword">@Transactional</span><br>
+        <span class="keyword">public void</span> publishPending() {<br>
+        &nbsp;&nbsp;<span class="comment">// SELECT ... FOR UPDATE SKIP LOCKED</span><br>
+        &nbsp;&nbsp;<span class="comment">// kafkaTemplate.send(record) — async, then wait for acknowledgment</span><br>
+        &nbsp;&nbsp;<span class="comment">// UPDATE outbox_events SET published_at = NOW() WHERE id = ?</span><br>
+        }
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Step 7">
+      <h3>📥 KafkaMessageConsumer — Broadcast to Local Subscribers</h3>
+      <p>Each server instance consumes from Kafka and broadcasts to its own locally-connected WebSocket clients.</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">📡</div>
+          <div class="step-label">Kafka Listener</div>
+          <div class="step-desc">@KafkaListener on chat.messages topic, consumer group: chat-node-{HOSTNAME}</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">🔍</div>
+          <div class="step-label">Deserialize</div>
+          <div class="step-desc">ObjectMapper deserializes the JSON payload into ChatMessageResponse</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">📣</div>
+          <div class="step-label">WebSocket Broadcast</div>
+          <div class="step-desc">SimpMessagingTemplate.convertAndSend() to /topic/chatroom.{roomId}</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-icon">📥</div>
+          <div class="step-label">Receiver Clients</div>
+          <div class="step-desc">All clients connected to this server instance and subscribed to the room receive the message</div>
+        </div>
+      </div>
+      <div class="code-annotation">
+        <span class="comment">// KafkaMessageConsumer.java</span><br>
+        <span class="keyword">@KafkaListener</span>(topics = KafkaTopics.CHAT_MESSAGES, groupId = <span class="string">"${app.kafka.consumer-group:chat-node-${HOSTNAME:local}}"</span>)<br>
+        <span class="keyword">public void</span> broadcast(ConsumerRecord&lt;String, String&gt; record) {<br>
+        &nbsp;&nbsp;ChatMessageResponse message = objectMapper.readValue(record.value(), ChatMessageResponse.class);<br>
+        &nbsp;&nbsp;messagingTemplate.convertAndSend(<span class="string">"/topic/chatroom."</span> + message.getChatRoomId(), message);<br>
+        }
+      </div>
+    </div>
+
+    <div class="flow-phase" data-phase="Key Difference">
+      <h3>🔑 Why the Outbox Pattern?</h3>
+      <p>The outbox pattern guarantees <strong>exactly-once semantics</strong> for Kafka publishing:</p>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-icon">1️⃣</div>
+          <div class="step-label">Atomicity</div>
+          <div class="step-desc">Message insert and outbox write are in the same DB transaction — both succeed or both fail</div>
+        </div>
+        <div class="flow-step">
+          <div class="step-icon">2️⃣</div>
+          <div class="step-label">Reliability</div>
+          <div class="step-desc">If the server crashes after commit but before Kafka publish, the relay retries on restart</div>
+        </div>
+        <div class="flow-step">
+          <div class="step-icon">3️⃣</div>
+          <div class="step-label">Idempotency</div>
+          <div class="step-desc">SKIP LOCKED prevents two relay instances from publishing the same outbox row</div>
+        </div>
+        <div class="flow-step">
+          <div class="step-icon">4️⃣</div>
+          <div class="step-label">Ordering</div>
+          <div class="step-desc">Kafka partition key = roomId ensures per-room message ordering across server instances</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== VISUAL DIAGRAM TAB ==================== -->
+<div id="tab-diagram" class="tab-content">
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Client</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div> Authentication</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--pink)"></div> Controller</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Service</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div> Database</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Kafka</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent-light)"></div> Events</div>
+  </div>
+
+  <div class="diagram-container">
+    <h3 style="text-align:center;margin-bottom:20px;color:var(--text-dim);">Complete Message Flow — All Components</h3>
+
+    <!-- Client Layer -->
+    <div class="diagram-row">
+      <div class="diagram-box client">
+        <h4>📱 Sender Client</h4>
+        <p>WebSocket + STOMP + JWT</p>
+      </div>
+    </div>
+
+    <div class="diagram-arrow-down">↓</div>
+    <div class="diagram-label">WebSocket upgrade to /chatBox</div>
+
+    <!-- Auth Layer -->
+    <div class="diagram-row">
+      <div class="diagram-box auth">
+        <h4>🔑 JwtHandshakeInterceptor</h4>
+        <p>Extract JWT from header/cookie</p>
+      </div>
+      <div class="diagram-box auth">
+        <h4>🔐 JwtStompChannelInterceptor</h4>
+        <p>Validate JWT, attach Principal, authorize SEND/SUBSCRIBE</p>
+      </div>
+    </div>
+
+    <div class="diagram-arrow-down">↓</div>
+    <div class="diagram-label">STOMP SEND to /app/chat.send</div>
+
+    <!-- Controller Layer -->
+    <div class="diagram-row">
+      <div class="diagram-box controller">
+        <h4>🎯 ChatController</h4>
+        <p>@MessageMapping — extract senderId from Principal</p>
+      </div>
+    </div>
+
+    <div class="diagram-arrow-down">↓</div>
+    <div class="diagram-label">storeIncomingMessage(dto, authenticatedSenderId)</div>
+
+    <!-- Service Layer -->
+    <div class="diagram-row">
+      <div class="diagram-box service">
+        <h4>📋 MessageService</h4>
+        <p>Validate membership, lock request, check duplicates</p>
+      </div>
+      <div class="diagram-box service">
+        <h4>🔢 RoomSequenceAllocator</h4>
+        <p>Atomic sequence increment per room</p>
+      </div>
+    </div>
+
+    <div class="diagram-arrow-down">↓</div>
+    <div class="diagram-label">insertIfAbsent() + update chat_rooms</div>
+
+    <!-- Database Layer -->
+    <div class="diagram-row">
+      <div class="diagram-box db">
+        <h4>💾 PostgreSQL</h4>
+        <p>messages table + chat_rooms.last_sequence + outbox_events (Kafka mode)</p>
+      </div>
+    </div>
+
+    <div class="diagram-arrow-down">↓</div>
+    <div class="diagram-label">Transaction committed → broadcast path diverges</div>
+
+    <!-- Broadcast Branch -->
+    <div class="diagram-branch">
+      <div>
+        <div class="branch-label local">🔌 Local Mode</div>
+        <div class="diagram-row">
+          <div class="diagram-box event">
+            <h4>📡 MessageCreatedEvent</h4>
+            <p>Spring ApplicationEvent</p>
+          </div>
+        </div>
+        <div class="diagram-arrow-down">↓</div>
+        <div class="diagram-label">@TransactionalEventListener(AFTER_COMMIT)</div>
+        <div class="diagram-row">
+          <div class="diagram-box event">
+            <h4>📣 MessageBroadcastListener</h4>
+            <p>SimpMessagingTemplate → /topic/chatroom.{roomId}</p>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="branch-label kafka">📡 Kafka Mode</div>
+        <div class="diagram-row">
+          <div class="diagram-box service">
+            <h4>📦 OutboxWriter</h4>
+            <p>Write to outbox_events (same TX)</p>
+          </div>
+        </div>
+        <div class="diagram-arrow-down">↓</div>
+        <div class="diagram-label">Scheduled poll, FOR UPDATE SKIP LOCKED</div>
+        <div class="diagram-row">
+          <div class="diagram-box service">
+            <h4>🔄 OutboxRelay</h4>
+            <p>Publish to Kafka chat.messages</p>
+          </div>
+        </div>
+        <div class="diagram-arrow-down">↓</div>
+        <div class="diagram-label">Kafka broker → consumer group</div>
+        <div class="diagram-row">
+          <div class="diagram-box kafka">
+            <h4>📥 KafkaMessageConsumer</h4>
+            <p>Deserialize → SimpMessagingTemplate → /topic/chatroom.{roomId}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="diagram-arrow-down">↓</div>
+    <div class="diagram-label">WebSocket broadcast to /topic/chatroom.{roomId}</div>
+
+    <!-- Receiver Layer -->
+    <div class="diagram-row">
+      <div class="diagram-box client">
+        <h4>📱 Receiver Client(s)</h4>
+        <p>Subscribed via STOMP, receive ChatMessageResponse</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== COMPONENTS TAB ==================== -->
+<div id="tab-components" class="tab-content">
+  <div class="component-grid">
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--blue)"></span>WebSocketConfig</h4>
+      <p>Configures STOMP endpoint at /chatBox with SockJS fallback. Sets application prefix /app, broker prefixes /topic and /queue. Registers JWT interceptors for handshake and channel.</p>
+      <span class="file-tag">WebSocketConfig.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--yellow)"></span>JwtHandshakeInterceptor</h4>
+      <p>Handshake interceptor that extracts the JWT token from the HTTP Authorization header or the chat_token cookie during WebSocket upgrade. Stores it in session attributes for later validation.</p>
+      <span class="file-tag">JwtHandshakeInterceptor.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--yellow)"></span>JwtStompChannelInterceptor</h4>
+      <p>Channel interceptor that handles STOMP CONNECT (validates JWT, attaches Principal), SEND (allows only /app/chat.send), and SUBSCRIBE (allows only /topic/chatroom.{UUID} with membership verification).</p>
+      <span class="file-tag">JwtStompChannelInterceptor.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--pink)"></span>ChatController</h4>
+      <p>STOMP message handler. Extracts the authenticated sender UUID from the Principal (never trusts client-supplied senderId). Assigns a random UUID if missing. Delegates to MessageService.</p>
+      <span class="file-tag">ChatController.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--blue)"></span>MessageService</h4>
+      <p>Core message handling: validates membership, detects duplicates via UUID lock + findByUuid, allocates sequence numbers, inserts messages with ON CONFLICT protection, updates room metadata, and triggers broadcast.</p>
+      <span class="file-tag">MessageService.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--blue)"></span>RoomSequenceAllocator</h4>
+      <p>Allocates strictly increasing per-room sequence numbers via atomic UPDATE on chat_rooms.last_sequence. Uses pg_advisory_xact_lock to serialize concurrent retries with the same UUID, preventing sequence gaps.</p>
+      <span class="file-tag">RoomSequenceAllocator.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--accent-light)"></span>MessageBroadcastListener</h4>
+      <p>Local-mode broadcast listener. Listens for MessageCreatedEvent after DB commit and broadcasts via SimpMessagingTemplate to /topic/chatroom.{roomId}. Disabled in Kafka mode.</p>
+      <span class="file-tag">MessageBroadcastListener.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--purple)"></span>OutboxWriter</h4>
+      <p>Kafka-mode component. Writes the broadcast event to outbox_events table within the same transaction as the message insert. Ensures atomicity between persistence and publish intent.</p>
+      <span class="file-tag">OutboxWriter.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--purple)"></span>OutboxRelay</h4>
+      <p>Scheduled publisher that polls outbox_events for unpublished rows (FOR UPDATE SKIP LOCKED), publishes them to Kafka, and marks them as published. Retries failed publishes up to maxAttempts.</p>
+      <span class="file-tag">OutboxRelay.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--purple)"></span>KafkaMessageConsumer</h4>
+      <p>Kafka-mode consumer. Listens on chat.messages topic, deserializes ChatMessageResponse, and broadcasts to locally-connected WebSocket subscribers. The message is already persisted — no DB writes.</p>
+      <span class="file-tag">KafkaMessageConsumer.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--orange)"></span>MessageRepository</h4>
+      <p>JPA repository with custom queries: findByUuid for duplicate detection, findHistory for paginated message history, findAfterSequence for gap recovery, and insertIfAbsent for safe concurrent inserts.</p>
+      <span class="file-tag">MessageRepository.java</span>
+    </div>
+
+    <div class="component-card">
+      <h4><span class="dot" style="background:var(--orange)"></span>ChatRoomUserRepository</h4>
+      <p>Used for membership verification: existsByUser_IdAndChatRoom_Id() checks whether a user is a member of a chat room. Called during subscription authorization and message validation.</p>
+      <span class="file-tag">ChatRoomUserRepository.java</span>
+    </div>
+
+  </div>
+</div>
+
+<!-- ==================== SECURITY TAB ==================== -->
+<div id="tab-security" class="tab-content">
+  <div class="flow-container">
+
+    <div class="flow-phase" data-phase="Security Gates">
+      <h3>🔐 Five-Layer Security Model</h3>
+      <p>Every message passes through five security gates from connection to broadcast.</p>
+      <table class="security-table">
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th>Component</th>
+            <th>Control</th>
+            <th>What It Prevents</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. Transport</td>
+            <td>JwtHandshakeInterceptor</td>
+            <td>Extracts JWT from Authorization header or chat_token cookie</td>
+            <td>Unauthenticated WebSocket connections</td>
+          </tr>
+          <tr>
+            <td>2. Session</td>
+            <td>JwtStompChannelInterceptor (CONNECT)</td>
+            <td>Validates JWT via AuthService, attaches Principal to STOMP session</td>
+            <td>Invalid/expired tokens, session hijacking</td>
+          </tr>
+          <tr>
+            <td>3. Destination</td>
+            <td>JwtStompChannelInterceptor (SEND)</td>
+            <td>Allows only /app/chat.send destination</td>
+            <td>Arbitrary STOMP destination access</td>
+          </tr>
+          <tr>
+            <td>4. Authorization</td>
+            <td>JwtStompChannelInterceptor (SUBSCRIBE)</td>
+            <td>Pattern-matches /topic/chatroom.{UUID}, verifies room membership</td>
+            <td>Eavesdropping on unauthorized rooms</td>
+          </tr>
+          <tr>
+            <td>5. Business</td>
+            <td>MessageService (requireMember)</td>
+            <td>Verifies sender is a room member, derives senderId from Principal</td>
+            <td>Impersonation, sending from non-member accounts</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flow-phase" data-phase="Concurrency Safety">
+      <h3>🛡️ Concurrency & Duplicate Protection</h3>
+      <table class="security-table">
+        <thead>
+          <tr>
+            <th>Mechanism</th>
+            <th>How It Works</th>
+            <th>What It Prevents</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>pg_advisory_xact_lock</td>
+            <td>RoomSequenceAllocator.lockRequest(uuid) serializes concurrent retries with the same UUID</td>
+            <td>Multiple sequence numbers burned for the same message retry</td>
+          </tr>
+          <tr>
+            <td>ON CONFLICT DO NOTHING</td>
+            <td>MessageRepository.insertIfAbsent() returns 0 if UUID already exists</td>
+            <td>Duplicate message rows from concurrent inserts</td>
+          </tr>
+          <tr>
+            <td>Transaction rollback</td>
+            <td>DuplicateMessageException rolls back the transaction, including the sequence increment</td>
+            <td>Sequence gaps from lost concurrent races</td>
+          </tr>
+          <tr>
+            <td>SKIP LOCKED</td>
+            <td>OutboxRelay uses FOR UPDATE SKIP LOCKED to claim rows</td>
+            <td>Two relay instances publishing the same outbox row</td>
+          </tr>
+          <tr>
+            <td>Kafka partition key</td>
+            <td>Messages keyed by roomId in Kafka</td>
+            <td>Out-of-order delivery within a chat room</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flow-phase" data-phase="Mode Comparison">
+      <h3>📊 Local vs Kafka Mode Comparison</h3>
+      <table class="security-table">
+        <thead>
+          <tr>
+            <th>Aspect</th>
+            <th>Local Mode</th>
+            <th>Kafka Mode</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Configuration</td>
+            <td>Default (no config needed)</td>
+            <td>app.messaging.mode=kafka</td>
+          </tr>
+          <tr>
+            <td>Broadcast mechanism</td>
+            <td>Spring ApplicationEvent</td>
+            <td>Outbox → Kafka → Consumer</td>
+          </tr>
+          <tr>
+            <td>Scalability</td>
+            <td>Single server instance</td>
+            <td>Multiple server instances</td>
+          </tr>
+          <tr>
+            <td>Reliability</td>
+            <td>In-process; lost if server crashes mid-broadcast</td>
+            <td>Durable outbox; survives server restarts</td>
+          </tr>
+          <tr>
+            <td>Latency</td>
+            <td>Lower (direct event)</td>
+            <td>Slightly higher (outbox poll + Kafka)</td>
+          </tr>
+          <tr>
+            <td>Components active</td>
+            <td>MessageBroadcastListener</td>
+            <td>OutboxWriter, OutboxRelay, KafkaMessageConsumer</td>
+          </tr>
+          <tr>
+            <td>DB tables used</td>
+            <td>messages, chat_rooms</td>
+            <td>messages, chat_rooms, outbox_events</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function showTab(tabId) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
