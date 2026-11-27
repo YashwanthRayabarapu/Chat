@@ -9,6 +9,8 @@ import com.RealTime.Chat.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -25,20 +27,22 @@ public class UserService {
 
     public User getUserById(final UUID userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
     @Transactional
     public UserResponse addFriend(final UUID currentUserId, final String friendPhoneNumber) {
         final User currentUser = getUserById(currentUserId);
         final User friend = userRepository.findByPhoneNumber(friendPhoneNumber)
-                .orElseThrow(() -> new RuntimeException("User with phone number not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No user found with that phone number"));
 
-        if (currentUser.getId().equals(friend.getId()))
-            throw new RuntimeException("Cannot add yourself as friend");
+        if (currentUser.getId().equals(friend.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot add yourself as a friend");
+        }
 
-        if (friendRepository.existsByUserAndFriend(currentUser, friend))
-            throw new RuntimeException("User is already your friend");
+        if (friendRepository.existsByUserAndFriend(currentUser, friend)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This user is already your friend");
+        }
 
         final Friend newFriend = Friend.builder()
                 .user(currentUser)
@@ -67,7 +71,7 @@ public class UserService {
 
         final boolean isContact = privacyService.isContact(viewer, target);
         if (!isContact) {
-            throw new RuntimeException("User is not your friend");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This user is not your friend");
         }
 
         return mapToUserResponse(viewer, target);

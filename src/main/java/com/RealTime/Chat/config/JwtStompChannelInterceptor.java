@@ -4,6 +4,7 @@ import com.RealTime.Chat.model.AuthUserDto;
 import com.RealTime.Chat.repository.ChatRoomUserRepository;
 import com.RealTime.Chat.service.AuthService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageDeliveryException;
@@ -26,7 +27,6 @@ import java.util.regex.Pattern;
  * Authenticates STOMP sessions and authorizes client SEND/SUBSCRIBE frames.
  */
 @Component
-@RequiredArgsConstructor
 public class JwtStompChannelInterceptor implements ChannelInterceptor {
 
     static final String AUTHENTICATED_USER_ID_ATTRIBUTE = "CHAT_AUTHENTICATED_USER_ID";
@@ -35,6 +35,13 @@ public class JwtStompChannelInterceptor implements ChannelInterceptor {
 
     private final AuthService authService;
     private final ChatRoomUserRepository chatRoomUserRepository;
+
+    public JwtStompChannelInterceptor(
+            @Lazy final AuthService authService,
+            final ChatRoomUserRepository chatRoomUserRepository) {
+        this.authService = authService;
+        this.chatRoomUserRepository = chatRoomUserRepository;
+    }
 
     @Override
     public Message<?> preSend(final Message<?> message, final MessageChannel channel) {

@@ -1,4 +1,6 @@
 spring:
+  profiles:
+    default: local
   application:
     name: Chat
   hikari:
@@ -54,7 +56,7 @@ spring:
       missing-topics-fatal: false
 
 websocket:
-  endpoint: /ws-chat
+  endpoint: /chatBox
   broker:
     prefix: /topic
     app-destination-prefix: /app
@@ -65,6 +67,8 @@ notifications:
     timeout: 300000
 
 app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
   media:
     upload-dir: uploads/
     max-size: 20MB

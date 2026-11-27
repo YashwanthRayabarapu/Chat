@@ -134,7 +134,7 @@ public class MessageService {
         final MessageType messageType = MessageType.of(type);
 
         final int inserted = messageRepository.insertIfAbsent(
-                id, uuid, roomId, senderId, content, messageType.getValue(), createdAt, sequence);
+                id, uuid, roomId, senderId, content, messageType.name(), createdAt, sequence);
 
         if (inserted == 0) {
             // Another transaction won the uuid race. Roll back this transaction's
