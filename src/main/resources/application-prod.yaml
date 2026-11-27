@@ -1,0 +1,21 @@
+server:
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+
+app:
+  messaging:
+    mode: ${MESSAGING_MODE:kafka}
+  outbox:
+    relay-enabled: ${OUTBOX_RELAY_ENABLED:true}
+  auth:
+    jwt-secret: ${JWT_SECRET}
+    cookie-secure: true
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}

@@ -107,7 +107,7 @@ class MessageServiceTest {
         when(userRepository.findById(senderId)).thenReturn(Optional.of(sender));
         when(sequenceAllocator.next(roomId)).thenReturn(7L);
         when(messageRepository.insertIfAbsent(any(), eq("new-uuid"), eq(roomId), eq(senderId),
-                eq("hello"), eq("Text"), any(), eq(7L))).thenReturn(1);
+                eq("hello"), eq("TEXT"), any(), eq(7L))).thenReturn(1);
         when(messageRepository.findById(any())).thenReturn(Optional.of(saved));
 
         final Message result = messageService.storeIncomingMessage(dto, senderId);
