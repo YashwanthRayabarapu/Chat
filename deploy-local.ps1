@@ -37,6 +37,12 @@ foreach ($image in @('chat-api:local', 'chat-frontend:local')) {
 kubectl apply -k k8s/local
 if ($LASTEXITCODE -ne 0) { throw 'Could not apply the local Kubernetes manifests.' }
 
+& .\load-local-images.ps1 -Images @('chat-api:local', 'chat-frontend:local')
+if ($LASTEXITCODE -ne 0) { throw 'Could not load application images into the Kubernetes node.' }
+
+kubectl rollout restart deployment/chat-api deployment/chat-frontend --namespace chat-box
+if ($LASTEXITCODE -ne 0) { throw 'Could not restart the application deployments.' }
+
 kubectl rollout status statefulset/chat-postgres --namespace chat-box --timeout=5m
 if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not become ready.' }
 kubectl rollout status deployment/chat-api --namespace chat-box --timeout=5m

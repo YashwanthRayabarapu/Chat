@@ -33,6 +33,9 @@ jobs:
         run: docker --context desktop-linux build --pull -t chat-api:${{ github.sha }} -t chat-api:local .
       - name: Apply Kubernetes resources
         run: kubectl apply -k k8s/local
+      - name: Load API image into Kubernetes
+        run: .\load-local-images.ps1 -Images "chat-api:${{ github.sha }}"
+        shell: pwsh
       - name: Roll out API
         run: |
           kubectl set image deployment/chat-api chat-api=chat-api:${{ github.sha }} --namespace chat-box
