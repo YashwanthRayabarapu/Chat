@@ -1,0 +1,39 @@
+name: Chat backend CI/CD
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify backend
+        run: ./mvnw -B verify
+
+  deploy-local:
+    if: github.event_name != 'pull_request'
+    needs: verify
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build local API image
+        run: docker --context desktop-linux build --pull -t chat-api:${{ github.sha }} -t chat-api:local .
+      - name: Apply Kubernetes resources
+        run: kubectl apply -k k8s/local
+      - name: Roll out API
+        run: |
+          kubectl set image deployment/chat-api chat-api=chat-api:${{ github.sha }} --namespace chat-box
+          kubectl rollout status deployment/chat-api --namespace chat-box --timeout=5m

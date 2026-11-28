@@ -1,0 +1,47 @@
+param(
+    [string]$Context = 'docker-desktop',
+    [string]$DbPassword = 'chatpass',
+    [string]$JwtSecret = ''
+)
+
+$ErrorActionPreference = 'Stop'
+
+$currentContext = kubectl config current-context
+if ($LASTEXITCODE -ne 0 -or $currentContext -ne $Context) {
+    throw "Kubernetes context '$Context' is not active. Enable Docker Desktop Kubernetes, then run: kubectl config use-context $Context"
+}
+
+if ([string]::IsNullOrWhiteSpace($JwtSecret)) {
+    $JwtSecret = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+}
+if ($JwtSecret.Length -lt 32) {
+    throw 'JWT secret must contain at least 32 characters.'
+}
+
+kubectl create namespace chat-box --dry-run=client -o yaml | kubectl apply -f -
+if ($LASTEXITCODE -ne 0) { throw 'Could not create the chat-box namespace.' }
+
+kubectl create secret generic chat-secrets --namespace chat-box `
+    --from-literal="db-password=$DbPassword" `
+    --from-literal="jwt-secret=$JwtSecret" `
+    --dry-run=client -o yaml | kubectl apply -f -
+if ($LASTEXITCODE -ne 0) { throw 'Could not create the chat-secrets Kubernetes Secret.' }
+
+foreach ($image in @('chat-api:local', 'chat-frontend:local')) {
+    docker --context desktop-linux image inspect $image *> $null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Required local image '$image' is missing. Run .\build-local.ps1 first."
+    }
+}
+
+kubectl apply -k k8s/local
+if ($LASTEXITCODE -ne 0) { throw 'Could not apply the local Kubernetes manifests.' }
+
+kubectl rollout status statefulset/chat-postgres --namespace chat-box --timeout=5m
+if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not become ready.' }
+kubectl rollout status deployment/chat-api --namespace chat-box --timeout=5m
+if ($LASTEXITCODE -ne 0) { throw 'The Chat API did not become ready.' }
+kubectl rollout status deployment/chat-frontend --namespace chat-box --timeout=5m
+if ($LASTEXITCODE -ne 0) { throw 'The Chat frontend did not become ready.' }
+
+Write-Host 'Chat Box is available at http://localhost:30080'
