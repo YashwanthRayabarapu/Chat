@@ -50,4 +50,5 @@ if ($LASTEXITCODE -ne 0) { throw 'The Chat API did not become ready.' }
 kubectl rollout status deployment/chat-frontend --namespace chat-box --timeout=5m
 if ($LASTEXITCODE -ne 0) { throw 'The Chat frontend did not become ready.' }
 
-Write-Host 'Chat Box is available at http://localhost:30080'
+Write-Host 'Start the local frontend tunnel with: kubectl port-forward --address 127.0.0.1 service/chat-frontend 30080:8080 --namespace chat-box'
+Write-Host 'Then open http://127.0.0.1:30080 while the tunnel is running.'
