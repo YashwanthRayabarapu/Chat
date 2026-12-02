@@ -73,6 +73,16 @@ public class MessageService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
     }
 
+    @Transactional(readOnly = true)
+    public ChatMessageResponse findByUuidResponse(final String uuid, final UUID roomId, final UUID userId) {
+        requireMember(roomId, userId);
+        return messageRepository.findByUuid(uuid)
+                .filter(message -> roomId.equals(message.getChatRoom().getId())
+                        && userId.equals(message.getSender().getId()))
+                .map(ChatMessageResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Message UUID is already in use"));
+    }
+
     @Transactional
     public ChatMessageResponse sendText(final UUID roomId, final UUID senderId, final String content) {
         return sendText(roomId, senderId, content, UUID.randomUUID().toString());
@@ -120,7 +130,12 @@ public class MessageService {
         sequenceAllocator.lockRequest(uuid);
         final Optional<Message> existing = messageRepository.findByUuid(uuid);
         if (existing.isPresent()) {
-            return existing.get();
+            final Message previous = existing.get();
+            if (!roomId.equals(previous.getChatRoom().getId())
+                    || !senderId.equals(previous.getSender().getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Message UUID is already in use");
+            }
+            return previous;
         }
 
         final ChatRoom room = chatRoomRepository.findById(roomId)

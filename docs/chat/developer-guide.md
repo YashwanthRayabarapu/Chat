@@ -7,6 +7,7 @@
 | `.` | Spring Boot API, WebSocket broker, persistence, Flyway migrations, and Java tests (this repository) |
 | `../Chat-Box-Frontend/` | Angular single-page application and browser client (sibling repository in this workspace) |
 | `docs/chat/architecture.md` | Component design, deployment topology, data model, and message flows |
+| `docs/chat/message-delivery-code-walkthrough.md` | Class-by-class trace of a message from composer through storage and recipient delivery |
 | `docs/chat/configuration-reference.md` | Profiles and configuration keys with explanations |
 | `docker-compose.yaml` | Shared development dependencies for Keycloak/Kafka/Jaeger, not an app deployment |
 

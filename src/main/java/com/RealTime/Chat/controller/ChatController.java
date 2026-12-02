@@ -47,7 +47,7 @@ public class ChatController {
             // The original message already committed and was broadcast by the
             // winning request; return its saved form instead of an ERROR frame.
             log.info("Duplicate STOMP message {} ignored", message.getUuid());
-            messageService.findByUuidResponse(message.getUuid());
+            // The winning request already committed and broadcast the message.
         }
     }
 }

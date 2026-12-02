@@ -11,7 +11,9 @@ import com.RealTime.Chat.repository.ChatRoomUserRepository;
 import com.RealTime.Chat.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -113,7 +115,10 @@ public class ChatRoomService {
     @Transactional
     public LightweightChatRoomDto getChatRoomById(final UUID chatRoomId, final UUID currentUserId) {
         final ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId)
-                .orElseThrow(() -> new RuntimeException("ChatRoom not Found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+        if (!chatRoomUserRepository.existsByUser_IdAndChatRoom_Id(currentUserId, chatRoomId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not part of this conversation");
+        }
         return mapToChatResponse(chatRoom, currentUserId);
     }
 
@@ -180,12 +185,4 @@ public class ChatRoomService {
     }
 
 
-    private String resolvePrivateChatName(final UUID chatRoomId, final UUID currentUserId, final Map<UUID, List<ChatParticipant>> participantsMap) {
-        return participantsMap.getOrDefault(chatRoomId, Collections.emptyList())
-                .stream()
-                .filter(p -> !p.getId().equals(currentUserId))
-                .map(ChatParticipant::getDisplayName)
-                .findFirst()
-                .orElse("Unknown");
-    }
 }

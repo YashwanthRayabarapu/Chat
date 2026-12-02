@@ -86,10 +86,11 @@ public class ChatRoomController {
         final String content = body == null ? null : body.content();
         final String uuid = body == null || body.uuid() == null ? UUID.randomUUID().toString() : body.uuid();
         try {
-            return messageService.sendText(chatRoomId, authContext.require(request).getId(), content, uuid);
+            final UUID userId = authContext.require(request).getId();
+            return messageService.sendText(chatRoomId, userId, content, uuid);
         } catch (final MessageService.DuplicateMessageException ex) {
             // A concurrent request with the same uuid already committed the message.
-            return messageService.findByUuidResponse(uuid);
+            return messageService.findByUuidResponse(uuid, chatRoomId, authContext.require(request).getId());
         }
     }
 
